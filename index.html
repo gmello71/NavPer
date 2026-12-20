@@ -103,11 +103,18 @@ body.navegar #navB{display:block}
 #navB button.pri{background:#1a73e8;flex:2}
 #navB button.off{opacity:.5}
 #navDe button{flex:none;height:38px}
-body.nav-resumo #bNavVer,body.nav-resumo #bNavCentrar,body.nav-resumo #bNavVoz,body.nav-guiar #bNavIr,#bNavCentrar{display:none}
+body.nav-resumo #bNavVer,body.nav-resumo #bNavCentrar,body.nav-resumo #bNavVoz,body.nav-resumo #bNavRodar,body.nav-guiar #bNavIr,#bNavCentrar{display:none}
 body.nav-guiar.nav-solto #bNavCentrar{display:block}
 body.nav-guiar.nav-solto #bNavVer{display:none}
 body.navegar #tools,body.navegar #gpsinfo,body.nav-guiar #top{display:none!important}
 #leg{display:none!important}
+#map.rodar{inset:auto;transition:transform .9s linear}
+body.mapa-rodado .leaflet-control-container{display:none}
+body.nav-guiar #navDe{display:none!important}
+.dest{display:block;width:100%;text-align:left;padding:10px 12px;margin:0 0 6px;border-radius:10px;background:rgba(255,255,255,.07);color:inherit;font-size:16px}
+.campoNav{display:flex;align-items:center;gap:8px;margin:6px 0}
+.campoNav>b{width:38px;opacity:.8}
+.campoNav>button{flex:1;text-align:left;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.1);color:inherit;font-size:16px}
 .seta-me{width:34px;height:34px;transform-origin:50% 50%}
 #gpsinfo{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 64px);z-index:1000;background:var(--bar);border-radius:10px;padding:6px 10px;font-size:13px;display:none}
 #rec{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:1001;background:var(--bar);border-radius:16px;padding:12px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.4)}
@@ -216,7 +223,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
 <div id="nav"><div class="l1"><div class="seta" id="navSeta">⬆</div><div class="txt" id="navTxt">—</div></div></div>
 <div id="navB"><div class="nb1"><b id="navNome">—</b><span id="navResto">—</span></div>
   <div id="navDe" style="display:none"><span>📍 A partir do ponto escolhido</span><button id="bNavAqui">Partir de onde estou</button></div>
-  <div class="nb2"><button id="bNavIr" class="pri">▶ Começar</button><button id="bNavVer">Ver percurso</button><button id="bNavCentrar">◎ Centrar</button><button id="bNavVoz" aria-label="Indicações por voz">🔊 Voz</button><button id="bNavFim">✕ Sair</button></div></div>
+  <div class="nb2"><button id="bNavIr" class="pri">▶ Começar</button><button id="bNavVer">Ver percurso</button><button id="bNavCentrar">◎ Centrar</button><button id="bNavRodar" aria-label="Rodar o mapa">🧭 Rodar</button><button id="bNavVoz" aria-label="Indicações por voz">🔊 Voz</button><button id="bNavFim">✕ Sair</button></div></div>
 <div id="gpsinfo"></div>
 <div id="dica"><span id="dicaTxt">Toque no mapa onde quer pôr o ponto.</span><button id="bDicaNo">Cancelar</button></div>
 
@@ -274,7 +281,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 20 dez 2026 (b)</p>
+      <p id="versao">NavPer · versão de 20 dez 2026 (c)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -1114,7 +1121,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '20 dez 2026 (b)';
+const VERSAO_APP = '20 dez 2026 (c)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1728,10 +1735,11 @@ function indicacoes(r) {
 }
 
 let nav = null, redeCache = null, navVoz = ls.get('np_voz', true), origemFixa = null, mkOrigem = null;
-function marcarOrigem(ll) {
+function marcarOrigem(ll, calado) {
   origemFixa = L.latLng(ll.lat, ll.lng);
   if (mkOrigem) map.removeLayer(mkOrigem);
   mkOrigem = L.marker(origemFixa, {icon: L.divIcon({className: '', html: '<div style="font-size:26px;transform:translate(-8px,-24px)">📍</div>', iconSize: [10, 10]}), interactive: false}).addTo(map);
+  if (calado) return;
   if (nav) { const d = nav.dest; irPara(L.latLng(d[0], d[1]), {alvos: nav.alvos, nome: nav.nome}); }
   else toast('Origem marcada. Agora toque longo no destino (ou toque num elemento) e escolha "Ir para aqui".');
 }
@@ -1768,7 +1776,7 @@ function modoNav(m) {
   document.body.classList.toggle('nav-resumo', m === 'resumo'); document.body.classList.toggle('nav-guiar', m === 'guiar');
   $('nav').classList.toggle('on', m === 'guiar');
 }
-function soltar(sim) { if (!nav) return; nav.segue = !sim; document.body.classList.toggle('nav-solto', !!sim); }
+function soltar(sim) { if (!nav) return; nav.segue = !sim; document.body.classList.toggle('nav-solto', !!sim); if (sim) rodarMapa(false); }
 async function irPara(ll, extra) {
   if (rec) { aviso('A gravar', 'Termine primeiro o percurso que está a gravar.'); return; }
   let R;
@@ -1821,6 +1829,7 @@ function calcularNav() {
 }
 function comecarNav() {
   if (!nav || !nav.rota) return;
+  $('bNavRodar').classList.toggle('off', !rodarOn); $('bNavRodar').textContent = rodarOn ? '🧭 Rodar' : '⬆ Norte';
   modoNav('guiar'); soltar(false);
   falar(' '); // no iPhone a voz só funciona depois de um toque
   manterEcra();
@@ -1830,11 +1839,25 @@ function comecarNav() {
   const p1 = nav.ind.lst[0]; if (p1 && !p1.fim) falar(`${p1.txt} daqui a ${Math.round((p1.d + nav.rota.entrada) / 10) * 10} metros`);
   navAtualizar();
 }
+/* mapa a rodar na direção em que se anda (o mapa fica maior do que o ecrã e roda à volta do centro) */
+let rodarOn = ls.get('np_rodar', true), anguloMapa = 0;
+function rodarMapa(liga, rumo) {
+  const m = $('map'), W = innerWidth, H = innerHeight;
+  if (liga) {
+    const D = Math.ceil(Math.hypot(W, H)) + 4;
+    if (!m.classList.contains('rodar')) { const c = map.getCenter(); m.classList.add('rodar'); m.style.width = m.style.height = D + 'px'; m.style.left = (W - D) / 2 + 'px'; m.style.top = (H - D) / 2 + 'px'; map.invalidateSize({pan: false}); map.setView(c, map.getZoom(), {animate: false}); document.body.classList.add('mapa-rodado'); }
+    let alvo = -(rumo || 0); while (alvo - anguloMapa > 180) alvo -= 360; while (alvo - anguloMapa < -180) alvo += 360; anguloMapa = alvo;
+    m.style.transform = `rotate(${anguloMapa}deg)`;
+  } else if (m.classList.contains('rodar')) {
+    const c = map.getCenter(); m.classList.remove('rodar'); m.style.cssText = ''; anguloMapa = 0; document.body.classList.remove('mapa-rodado'); map.invalidateSize({pan: false}); map.setView(c, map.getZoom(), {animate: false});
+  }
+}
 function camara(ll, rumo) {
   if (!nav || nav.modo !== 'guiar' || !nav.segue) return;
-  // a vista vai à frente: a posição fica atrás do centro, no sentido em que se anda
-  const z = 17, sz = map.getSize(), k = Math.min(sz.x, sz.y - 260) * 0.3, g = (rumo || 0) * Math.PI / 180;
-  const pt = map.project(ll, z).add(L.point(Math.sin(g) * k, -Math.cos(g) * k + 40));
+  const roda = rodarOn;
+  rodarMapa(roda, rumo);
+  const z = 17, k = innerHeight * (roda ? 0.13 : 0.18), g = (rumo || 0) * Math.PI / 180;
+  const pt = map.project(ll, z).add(L.point(Math.sin(g) * k, -Math.cos(g) * k + (roda ? 0 : 40)));
   map.setView(map.unproject(pt, z), z, {animate: true, duration: .8});
 }
 function navAtualizar() {
@@ -1883,7 +1906,7 @@ function navAtualizar() {
 }
 function terminarNav(silencio) {
   if (!nav) return;
-  map.removeLayer(nav.camada); nav = null; if (!silencio) limparOrigem();
+  map.removeLayer(nav.camada); nav = null; if (!silencio) { limparOrigem(); origemDlg = null; } rodarMapa(false);
   $('nav').classList.remove('on'); document.body.classList.remove('navegar', 'nav-resumo', 'nav-guiar', 'nav-solto');
   if (meMk) { meMk.setIcon(iconeMe()); if (meCirc) meCirc.setStyle({opacity: 1, fillOpacity: .15}); }
   if (wake && !rec) { try { wake.release(); } catch (e) {} wake = null; }
@@ -1892,6 +1915,7 @@ function terminarNav(silencio) {
 $('bNavFim').onclick = () => terminarNav();
 $('bNavIr').onclick = () => comecarNav();
 $('bNavVer').onclick = () => { soltar(true); verPercurso(); };
+$('bNavRodar').onclick = () => { rodarOn = !rodarOn; ls.set('np_rodar', rodarOn); $('bNavRodar').classList.toggle('off', !rodarOn); $('bNavRodar').textContent = rodarOn ? '🧭 Rodar' : '⬆ Norte'; if (!rodarOn) rodarMapa(false); if (pos && nav) camara(L.latLng(pos.lat, pos.lng), nav.rumo); };
 $('bNavCentrar').onclick = () => { soltar(false); if (pos) camara(L.latLng(pos.lat, pos.lng), nav.rumo); };
 map.on('dragstart', () => { if (nav && nav.modo === 'guiar') soltar(true); });
 $('bNavAqui').onclick = () => { if (!nav) return; const d = nav.dest; limparOrigem(); irPara(L.latLng(d[0], d[1]), {alvos: nav.alvos, nome: nav.nome}); };
@@ -1933,23 +1957,59 @@ async function destinos() {
   }
   return lst.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
 }
-$('bIr').onclick = async () => {
-  abrirDlg(`<h2>Ir para…</h2><input id="f_dest" type="search" placeholder="Escreva o nome (ex.: Moreiras)" autocomplete="off" style="width:100%"><div id="listaDest" style="margin-top:10px">A carregar…</div><div class="dlgb"><button value="cancel">Fechar</button></div>`, () => { if (primeiro) { const d = primeiro; setTimeout(() => irPara(L.latLng(d.alvos[0][0], d.alvos[0][1]), {alvos: d.alvos, nome: d.nome}), 0); return true; } return false; });
-  let lst = [], primeiro = null;
-  try { lst = await destinos(); } catch (e) { $('listaDest').textContent = 'Não consegui ler os locais.'; return; }
-  const aqui = pos ? [pos.lat, pos.lng] : null;
-  const distRecta = d => { if (!aqui) return ''; let m = Infinity; d.alvos.forEach(a => { const v = map.distance(aqui, a); if (v < m) m = v; }); return ' · a ' + fmtDist(m); };
-  const desenhar = () => {
-    const q = semAcentos($('f_dest') ? $('f_dest').value : '').trim();
-    const v = lst.filter(d => !q || semAcentos(d.nome + ' ' + d.sub).includes(q)); primeiro = q ? v[0] || null : null;
-    $('listaDest').innerHTML = v.length ? v.map((d, i) => `<button type="button" class="dest" data-i="${lst.indexOf(d)}" style="display:block;width:100%;text-align:left;padding:10px 12px;margin:0 0 6px;border-radius:10px;background:rgba(255,255,255,.07);color:inherit;font-size:16px"><b>${esc(d.nome)}</b><br><small style="opacity:.7">${esc(d.sub)}${distRecta(d)}</small></button>`).join('')
-      : `<p style="opacity:.75">${lst.length ? 'Nenhum local com esse nome.' : 'Ainda não há locais. Crie uma camada de pontos (por exemplo "Locais") e dê um nome a cada ponto.'}</p>`;
+/* origem escolhida no diálogo: null = a minha localização; {nome, ll} = local ou ponto no mapa */
+let origemDlg = null, escolherNoMapa = null;
+function centroAlvos(al) { return al[Math.floor(al.length / 2)]; }
+async function abrirIrPara(qInicial) {
+  const deTxt = () => origemDlg ? '📍 ' + esc(origemDlg.nome) : '🔵 A minha localização';
+  let lst = [], primeiro = null, modo = 'para';
+  const escolher = d => {
+    if (modo === 'de') { origemDlg = {nome: d.nome, ll: centroAlvos(d.alvos)}; modo = 'para'; $('bDe').innerHTML = deTxt(); $('f_dest').value = ''; $('f_dest').placeholder = 'Escreva o nome (ex.: Moreiras)'; desenhar(); $('f_dest').focus(); return; }
+    dlg.close();
+    if (origemDlg) marcarOrigem(L.latLng(origemDlg.ll[0], origemDlg.ll[1]), true); else limparOrigem();
+    irPara(L.latLng(d.alvos[0][0], d.alvos[0][1]), {alvos: d.alvos, nome: d.nome});
   };
-  desenhar();
+  abrirDlg(`<h2>Ir para…</h2>
+    <div class="campoNav"><b>De</b><button type="button" id="bDe">${deTxt()}</button></div>
+    <div id="deOpc" style="display:none;margin:0 0 8px 46px">
+      <button type="button" class="dest" data-de="aqui">🔵 A minha localização</button>
+      <button type="button" class="dest" data-de="local">📍 Um local (escrever o nome)</button>
+      <button type="button" class="dest" data-de="mapa">👆 Um ponto no mapa</button></div>
+    <div class="campoNav"><b>Para</b><input id="f_dest" type="search" placeholder="Escreva o nome (ex.: Moreiras)" autocomplete="off" style="flex:1"></div>
+    <button type="button" class="dest" id="bParaMapa" style="margin-left:46px;width:calc(100% - 46px)">👆 Escolher o destino no mapa</button>
+    <div id="listaDest" style="margin-top:8px">A carregar…</div>
+    <div class="dlgb"><button value="cancel">Fechar</button></div>`, () => { if (primeiro) escolher(primeiro); return false; });
+  const desenhar = () => {
+    const q = semAcentos($('f_dest').value).trim(), palavras = q.split(/\s+/).filter(Boolean);
+    const v = lst.filter(d => { const t = semAcentos(d.nome + ' ' + d.sub); return palavras.every(p => t.includes(p)); });
+    v.sort((x, y) => (semAcentos(y.nome).startsWith(q) ? 1 : 0) - (semAcentos(x.nome).startsWith(q) ? 1 : 0));
+    primeiro = q ? v[0] || null : null;
+    const aqui = origemDlg ? origemDlg.ll : pos ? [pos.lat, pos.lng] : null;
+    const dist = d => { if (!aqui || modo === 'de') return ''; let m = Infinity; d.alvos.forEach(a => { const x = map.distance(aqui, a); if (x < m) m = x; }); return ' · a ' + fmtDist(m) + ' em linha reta'; };
+    $('listaDest').innerHTML = (modo === 'de' ? '<p style="opacity:.8;margin:0 0 6px">Escolha o local de partida:</p>' : '') + (v.length ? v.slice(0, 40).map(d => `<button type="button" class="dest" data-i="${lst.indexOf(d)}"><b>${esc(d.nome)}</b><br><small style="opacity:.7">${esc(d.sub)}${dist(d)}</small></button>`).join('')
+      : `<p style="opacity:.75">${lst.length ? 'Nenhum local com esse nome.' : 'Ainda não há locais. Crie uma camada de pontos (por exemplo "Locais") e dê um nome a cada ponto.'}</p>`);
+  };
+  $('bDe').onclick = () => { const o = $('deOpc'); o.style.display = o.style.display === 'none' ? 'block' : 'none'; };
+  $('deOpc').onclick = ev => { const b = ev.target.closest('[data-de]'); if (!b) return; const k = b.dataset.de; $('deOpc').style.display = 'none';
+    if (k === 'aqui') { origemDlg = null; $('bDe').innerHTML = deTxt(); if (gpsId === null) ligarGps(); desenhar(); }
+    if (k === 'local') { modo = 'de'; $('f_dest').value = ''; $('f_dest').placeholder = 'Nome do local de partida'; desenhar(); $('f_dest').focus(); }
+    if (k === 'mapa') { dlg.close(); escolherNoMapa = 'de'; toast('Toque no mapa no ponto de partida.'); } };
+  $('bParaMapa').onclick = () => { dlg.close(); escolherNoMapa = 'para'; toast('Toque no mapa no destino.'); };
   $('f_dest').addEventListener('input', desenhar);
-  $('f_dest').addEventListener('keydown', ev => { if (ev.key !== 'Enter') return; ev.preventDefault(); if (!primeiro) return; const d = primeiro; dlg.close(); irPara(L.latLng(d.alvos[0][0], d.alvos[0][1]), {alvos: d.alvos, nome: d.nome}); });
-  $('listaDest').onclick = ev => { const b = ev.target.closest('.dest'); if (!b) return; const d = lst[+b.dataset.i]; dlg.close(); irPara(L.latLng(d.alvos[0][0], d.alvos[0][1]), {alvos: d.alvos, nome: d.nome}); };
-};
+  $('f_dest').addEventListener('keydown', ev => { if (ev.key !== 'Enter') return; ev.preventDefault(); if (primeiro) escolher(primeiro); });
+  $('listaDest').onclick = ev => { const b = ev.target.closest('.dest'); if (!b) return; escolher(lst[+b.dataset.i]); };
+  try { lst = await destinos(); } catch (e) { $('listaDest').textContent = 'Não consegui ler os locais.'; return; }
+  if (qInicial) $('f_dest').value = qInicial;
+  desenhar();
+}
+$('bIr').onclick = () => abrirIrPara();
+map.on('preclick', e => {
+  if (!escolherNoMapa) return;
+  const k = escolherNoMapa; escolherNoMapa = null;
+  setTimeout(() => map.closePopup(), 0); // um toque num elemento não abre a janela dele
+  if (k === 'de') { origemDlg = {nome: 'Ponto escolhido no mapa', ll: [e.latlng.lat, e.latlng.lng]}; setTimeout(() => abrirIrPara(), 30); }
+  else { if (origemDlg) marcarOrigem(L.latLng(origemDlg.ll[0], origemDlg.ll[1]), true); else limparOrigem(); setTimeout(() => irPara(e.latlng, {nome: 'Ponto escolhido no mapa'}), 30); }
+});
 
 /* ---------- Camada em edição ---------- */
 const TIPO_NOME = {ponto: 'pontos', linha: 'linhas', poligono: 'polígonos'};
