@@ -281,7 +281,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 20 dez 2026 (c)</p>
+      <p id="versao">NavPer · versão de 20 dez 2026 (d)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -1121,7 +1121,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '20 dez 2026 (c)';
+const VERSAO_APP = '20 dez 2026 (d)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1745,7 +1745,7 @@ function marcarOrigem(ll, calado) {
 }
 function limparOrigem() { origemFixa = null; if (mkOrigem) { map.removeLayer(mkOrigem); mkOrigem = null; } }
 const nomeCam = i => ((i.meta && i.meta.nome) || i.nome || '');
-const infoCaminhos = () => catalogo.find(i => /^caminhos/i.test(nomeCam(i)) && !/liga/i.test(nomeCam(i)));
+const infoCaminhos = () => catalogo.find(i => /^caminhos$/i.test(nomeCam(i)) && !i.editavel) || catalogo.find(i => /^caminhos$/i.test(nomeCam(i)));
 const infoLigacoes = () => catalogo.find(i => /^liga[cç][oõ]es.*caminhos/i.test(nomeCam(i)));
 async function lerFc(info) {
   const c = carregadas[info.id]; if (c) return c.fc;
@@ -1944,7 +1944,7 @@ async function destinos() {
   const lst = [];
   for (const i of catalogo) {
     const n = nomeCam(i);
-    if (/^caminhos|^liga/i.test(n) || i.papel === 'limite' || i.grande) continue;
+    if (/^caminhos|^liga|^erros/i.test(n) || i.papel === 'limite' || i.grande) continue;
     if (!i.editavel && !/^portas/i.test(n)) continue;
     let fc; try { fc = await lerFc(i); } catch (e) { continue; }
     const fs = (fc.features || []).filter(f => f && f.geometry);
@@ -1952,7 +1952,7 @@ async function destinos() {
     fs.forEach((f, k) => {
       const p = f.properties || {}; const nm = [p.nome, p.Nome, p.name].find(v => v != null && String(v).trim() !== '');
       const alvos = amostrar(f.geometry); if (!alvos.length) return;
-      lst.push({nome: nm ? String(nm) : `${n} ${k + 1}`, sub: n, alvos});
+      lst.push({nome: nm ? String(nm) : fs.length === 1 ? n : `${n} ${k + 1}`, sub: nm || fs.length > 1 ? n : 'Local', alvos});
     });
   }
   return lst.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
@@ -1984,6 +1984,7 @@ async function abrirIrPara(qInicial) {
     const v = lst.filter(d => { const t = semAcentos(d.nome + ' ' + d.sub); return palavras.every(p => t.includes(p)); });
     v.sort((x, y) => (semAcentos(y.nome).startsWith(q) ? 1 : 0) - (semAcentos(x.nome).startsWith(q) ? 1 : 0));
     primeiro = q ? v[0] || null : null;
+    if (!q) { $('listaDest').innerHTML = modo === 'de' ? '<p style="opacity:.8;margin:0">Escreva o nome do local de partida.</p>' : ''; return; }
     const aqui = origemDlg ? origemDlg.ll : pos ? [pos.lat, pos.lng] : null;
     const dist = d => { if (!aqui || modo === 'de') return ''; let m = Infinity; d.alvos.forEach(a => { const x = map.distance(aqui, a); if (x < m) m = x; }); return ' · a ' + fmtDist(m) + ' em linha reta'; };
     $('listaDest').innerHTML = (modo === 'de' ? '<p style="opacity:.8;margin:0 0 6px">Escolha o local de partida:</p>' : '') + (v.length ? v.slice(0, 40).map(d => `<button type="button" class="dest" data-i="${lst.indexOf(d)}"><b>${esc(d.nome)}</b><br><small style="opacity:.7">${esc(d.sub)}${dist(d)}</small></button>`).join('')
