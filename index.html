@@ -86,17 +86,29 @@ body.sem-criar #bNova{display:none!important}
 .ulin .ub{grid-column:1 / 3;display:flex;gap:6px}.ulin .ub button{flex:1;min-height:36px;border-radius:8px;font-size:13px}
 .chave{font:700 22px ui-monospace,Menlo,monospace;letter-spacing:1px;background:#111;padding:10px;border-radius:10px;text-align:center;margin:8px 0;user-select:all}
 .reg{font-size:12.5px;border-bottom:1px solid var(--line);padding:6px 0}.reg b{font-weight:600}
-#nav{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 64px);z-index:1002;background:#14532d;color:#fff;border-radius:16px;padding:10px 12px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+#nav{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:1002;background:#14532d;color:#fff;border-radius:16px;padding:12px 14px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 #nav.on{display:block}
-#nav .l1{display:flex;align-items:center;gap:10px}
-#nav .seta{font-size:34px;line-height:1;width:40px;text-align:center}
-#nav .txt{flex:1;font-size:19px;font-weight:700;line-height:1.2}
-#nav .txt small{display:block;font-size:15px;font-weight:600;opacity:.85}
-#nav .l2{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;opacity:.95}
-#nav .l2 span{flex:1}
-#nav button{height:38px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.16);color:#fff;font-size:14px}
-#nav button.off{opacity:.55}
-body.navegar #gpsinfo{top:auto;bottom:calc(env(safe-area-inset-bottom) + 80px)}
+#nav .l1{display:flex;align-items:center;gap:12px}
+#nav .seta{font-size:40px;line-height:1;width:46px;text-align:center}
+#nav .txt{flex:1;font-size:21px;font-weight:700;line-height:1.2}
+#nav .txt small{display:block;font-size:16px;font-weight:600;opacity:.85}
+#navB{position:fixed;left:0;right:0;bottom:0;z-index:1002;background:#1d211a;color:#fff;padding:14px 14px calc(env(safe-area-inset-bottom) + 12px);border-radius:18px 18px 0 0;display:none;box-shadow:0 -4px 20px rgba(0,0,0,.45)}
+body.navegar #navB{display:block}
+#navB .nb1 b{display:block;font-size:20px;margin-bottom:2px}
+#navB #navResto{font-size:15px;opacity:.9}
+#navDe{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;opacity:.95}
+#navDe span{flex:1}
+#navB .nb2{display:flex;gap:8px;margin-top:12px}
+#navB button{flex:1;height:48px;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:15px;font-weight:600;padding:0 8px}
+#navB button.pri{background:#1a73e8;flex:2}
+#navB button.off{opacity:.5}
+#navDe button{flex:none;height:38px}
+body.nav-resumo #bNavVer,body.nav-resumo #bNavCentrar,body.nav-resumo #bNavVoz,body.nav-guiar #bNavIr,#bNavCentrar{display:none}
+body.nav-guiar.nav-solto #bNavCentrar{display:block}
+body.nav-guiar.nav-solto #bNavVer{display:none}
+body.navegar #tools,body.navegar #gpsinfo,body.nav-guiar #top{display:none!important}
+#leg{display:none!important}
+.seta-me{width:34px;height:34px;transform-origin:50% 50%}
 #gpsinfo{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 64px);z-index:1000;background:var(--bar);border-radius:10px;padding:6px 10px;font-size:13px;display:none}
 #rec{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:1001;background:var(--bar);border-radius:16px;padding:12px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.4)}
 #rec .tit{display:flex;align-items:center;gap:8px;font-weight:700}
@@ -201,9 +213,10 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
   <div class="tw"><table><thead id="tabCab"></thead><tbody id="tabCorpo"></tbody></table></div>
   <div class="rod" id="tabRod"></div>
 </div>
-<div id="nav"><div class="l1"><div class="seta" id="navSeta">⬆</div><div class="txt" id="navTxt">—</div></div>
-  <div class="l2" id="navDe" style="display:none"><span>📍 A partir do ponto escolhido</span><button id="bNavAqui">Partir de onde estou</button></div>
-  <div class="l2"><span id="navResto">—</span><button id="bNavVoz" aria-label="Indicações por voz">🔊 Voz</button><button id="bNavFim">Terminar</button></div></div>
+<div id="nav"><div class="l1"><div class="seta" id="navSeta">⬆</div><div class="txt" id="navTxt">—</div></div></div>
+<div id="navB"><div class="nb1"><b id="navNome">—</b><span id="navResto">—</span></div>
+  <div id="navDe" style="display:none"><span>📍 A partir do ponto escolhido</span><button id="bNavAqui">Partir de onde estou</button></div>
+  <div class="nb2"><button id="bNavIr" class="pri">▶ Começar</button><button id="bNavVer">Ver percurso</button><button id="bNavCentrar">◎ Centrar</button><button id="bNavVoz" aria-label="Indicações por voz">🔊 Voz</button><button id="bNavFim">✕ Sair</button></div></div>
 <div id="gpsinfo"></div>
 <div id="dica"><span id="dicaTxt">Toque no mapa onde quer pôr o ponto.</span><button id="bDicaNo">Cancelar</button></div>
 
@@ -261,7 +274,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 20 dez 2026 (a)</p>
+      <p id="versao">NavPer · versão de 20 dez 2026 (b)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -1101,7 +1114,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '20 dez 2026 (a)';
+const VERSAO_APP = '20 dez 2026 (b)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1748,64 +1761,113 @@ function falar(t) {
   try { const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-PT'; const v = speechSynthesis.getVoices().find(x => /^pt[-_]PT/i.test(x.lang)) || speechSynthesis.getVoices().find(x => /^pt/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
 }
 const SETAS = t => /chegou/i.test(t) ? '🏁' : /apertada à direita/i.test(t) ? '↪' : /apertada à esquerda/i.test(t) ? '↩' : /direita/i.test(t) ? (/mantenha/i.test(t) ? '↗' : '↱') : /esquerda/i.test(t) ? (/mantenha/i.test(t) ? '↖' : '↰') : '⬆';
+const iconeMe = () => L.divIcon({className: '', html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9]});
+const iconeSeta = g => L.divIcon({className: '', html: `<svg class="seta-me" viewBox="0 0 34 34" style="transform:rotate(${g}deg)"><path d="M17 3 L29 30 L17 23 L5 30 Z" fill="#1a73e8" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>`, iconSize: [34, 34], iconAnchor: [17, 17]});
+function modoNav(m) {
+  nav.modo = m;
+  document.body.classList.toggle('nav-resumo', m === 'resumo'); document.body.classList.toggle('nav-guiar', m === 'guiar');
+  $('nav').classList.toggle('on', m === 'guiar');
+}
+function soltar(sim) { if (!nav) return; nav.segue = !sim; document.body.classList.toggle('nav-solto', !!sim); }
 async function irPara(ll, extra) {
   if (rec) { aviso('A gravar', 'Termine primeiro o percurso que está a gravar.'); return; }
   let R;
   try { R = await redeCaminhos(); } catch (e) { aviso('Sem caminhos', 'Não consegui ler a camada dos caminhos. ' + esc(e.message || '')); return; }
   if (!R) { aviso('Sem caminhos', 'Para dar indicações é preciso uma camada de linhas chamada "Caminhos" (na Drive ou criada na app).'); return; }
   terminarNav(true);
-  nav = {R, dest: [ll.lat, ll.lng], alvos: (extra && extra.alvos) || [[ll.lat, ll.lng]], nome: (extra && extra.nome) || '', origem: origemFixa ? [origemFixa.lat, origemFixa.lng] : null, fora: 0, avisos: new Set(), camada: L.layerGroup().addTo(map), primeiro: true};
+  nav = {R, dest: [ll.lat, ll.lng], alvos: (extra && extra.alvos) || [[ll.lat, ll.lng]], nome: (extra && extra.nome) || '', origem: origemFixa ? [origemFixa.lat, origemFixa.lng] : null, fora: 0, avisos: new Set(), camada: L.layerGroup().addTo(map), segue: true};
+  map.closePopup();
+  document.body.classList.add('navegar'); modoNav('resumo'); soltar(false);
   $('navDe').style.display = nav.origem ? 'flex' : 'none';
-  document.body.classList.add('navegar'); $('nav').classList.add('on');
-  $('navSeta').textContent = '⌛'; $('navTxt').innerHTML = 'À espera do GPS…'; $('navResto').textContent = '';
+  $('navNome').textContent = nav.nome || 'Destino escolhido'; $('navResto').textContent = nav.origem ? 'A calcular…' : 'À espera do GPS…';
   $('bNavVoz').classList.toggle('off', !navVoz);
-  nav.mkDest = L.marker(ll, {icon: L.divIcon({className: '', html: '<div style="font-size:26px;transform:translate(-4px,-22px)">🏁</div>', iconSize: [10, 10]}), interactive: false}).addTo(nav.camada);
-  falar(' '); // no iPhone a voz só funciona depois de um toque
-  manterEcra();
+  nav.mkDest = L.marker(ll, {icon: L.divIcon({className: '', html: '<div style="font-size:28px;transform:translate(-4px,-24px)">🏁</div>', iconSize: [10, 10]}), interactive: false}).addTo(nav.camada);
+  seguir = false; $('bGps').classList.remove('on');
   if (nav.origem) { calcularNav(); if (gpsId === null) ligarGps(); }
-  else { if (pos && Date.now() - pos.t < 15000) calcularNav(); else ligarGps(() => { if (nav && !nav.rota) calcularNav(); }); seguir = true; $('bGps').classList.add('on'); $('bGps').classList.remove('meio'); }
+  else if (pos && Date.now() - pos.t < 15000) calcularNav();
+  else ligarGps(() => { seguir = false; if (nav && !nav.rota) calcularNav(); });
+}
+function desenharRota() {
+  const R = nav.R, r = nav.rota, o = nav.o;
+  if (nav.linha) nav.camada.removeLayer(nav.linha);
+  const lls = nav.lls = r.pts.map(p => R.ll(p[0], p[1]));
+  const guiar = nav.modo === 'guiar';
+  nav.resto = L.polyline(lls, {color: '#1a73e8', weight: guiar ? 9 : 6, opacity: 1, interactive: false});
+  nav.linha = L.layerGroup([
+    L.polyline(lls, {color: '#fff', weight: guiar ? 13 : 10, opacity: guiar ? .35 : .9, interactive: false}),
+    L.polyline(lls, {color: '#7aa7e8', weight: guiar ? 9 : 6, opacity: guiar ? .35 : 1, interactive: false}),
+    nav.resto,
+    L.polyline([o, lls[0]], {color: '#1a73e8', weight: 4, dashArray: '4 8', interactive: false}),
+    L.polyline([lls[lls.length - 1], nav.dest], {color: '#1a73e8', weight: 4, dashArray: '4 8', interactive: false})
+  ]).addTo(nav.camada);
+}
+function verPercurso() {
+  if (!nav || !nav.lls) return;
+  map.fitBounds(L.latLngBounds(nav.lls.concat([nav.o, nav.dest])), {paddingTopLeft: [30, nav.modo === 'guiar' ? 130 : 40], paddingBottomRight: [30, 200]});
 }
 function calcularNav() {
   if (!nav || (!pos && !nav.origem)) return;
-  const o = nav.origem || [pos.lat, pos.lng];
+  const o = nav.o = nav.origem || [pos.lat, pos.lng];
   const R = nav.R, r = percurso(R, o, nav.alvos);
   if (!r) { aviso('Sem percurso', 'Não encontrei um caminho até lá.'); terminarNav(); return; }
   nav.rota = r; nav.dest = r.alvo; nav.mkDest.setLatLng(r.alvo); nav.ind = indicacoes(r); nav.avisos = new Set(); nav.fora = 0;
   nav.total = nav.ind.cum[nav.ind.cum.length - 1];
-  if (nav.linha) nav.camada.removeLayer(nav.linha);
-  const lls = r.pts.map(p => R.ll(p[0], p[1]));
-  const g = L.layerGroup([
-    L.polyline(lls, {color: '#fff', weight: 10, opacity: .9, interactive: false}),
-    L.polyline(lls, {color: '#1a73e8', weight: 6, opacity: 1, interactive: false}),
-    L.polyline([o, lls[0]], {color: '#1a73e8', weight: 4, dashArray: '4 8', interactive: false}),
-    L.polyline([lls[lls.length - 1], nav.dest], {color: '#1a73e8', weight: 4, dashArray: '4 8', interactive: false})
-  ]);
-  nav.linha = g; g.addTo(nav.camada);
-  if (nav.primeiro) { nav.primeiro = false; map.fitBounds(L.latLngBounds(lls.concat([o, nav.dest])), {paddingTopLeft: [40, 200], paddingBottomRight: [40, 110]}); seguir = false; $('bGps').classList.remove('on'); $('bGps').classList.add('meio');
-    const tot = r.entrada + nav.total + r.saida; falar(`Percurso de ${fmtDist(tot).replace(',', ' vírgula ')}.`); }
+  desenharRota();
+  if (nav.modo === 'resumo') {
+    const tot = r.entrada + nav.total + r.saida;
+    $('navResto').textContent = `${fmtDist(tot)} · ~${fmtMin(tot / 1000 / 25)} de carro · ~${fmtMin(tot / 1000 / 4.5)} a pé`;
+    verPercurso();
+  } else navAtualizar();
+}
+function comecarNav() {
+  if (!nav || !nav.rota) return;
+  modoNav('guiar'); soltar(false);
+  falar(' '); // no iPhone a voz só funciona depois de um toque
+  manterEcra();
+  desenharRota();
+  if (gpsId === null) ligarGps();
+  seguir = false;
+  const p1 = nav.ind.lst[0]; if (p1 && !p1.fim) falar(`${p1.txt} daqui a ${Math.round((p1.d + nav.rota.entrada) / 10) * 10} metros`);
   navAtualizar();
 }
+function camara(ll, rumo) {
+  if (!nav || nav.modo !== 'guiar' || !nav.segue) return;
+  // a vista vai à frente: a posição fica atrás do centro, no sentido em que se anda
+  const z = 17, sz = map.getSize(), k = Math.min(sz.x, sz.y - 260) * 0.3, g = (rumo || 0) * Math.PI / 180;
+  const pt = map.project(ll, z).add(L.point(Math.sin(g) * k, -Math.cos(g) * k + 40));
+  map.setView(map.unproject(pt, z), z, {animate: true, duration: .8});
+}
 function navAtualizar() {
-  if (!nav || (!pos && !nav.origem)) return;
+  if (!nav || nav.modo !== 'guiar') return;
+  if (!pos && !nav.origem) return;
   if (!nav.rota) { calcularNav(); return; }
   const R = nav.R, r = nav.rota, P = r.pts, cum = nav.ind.cum;
-  const comoPrevisao = () => { // origem escolhida e a pessoa não está no percurso: mostra o percurso desde o início
-    const p1 = nav.ind.lst[0], tot = r.entrada + nav.total + r.saida;
-    $('navSeta').textContent = SETAS(p1.txt); $('navTxt').innerHTML = `${esc(p1.txt)}<small>${esc(p1.fim ? 'o destino fica perto' : 'a ' + fmtDist(p1.d + r.entrada) + ' do início')}</small>`;
-    $('navResto').textContent = `${nav.nome ? nav.nome + ' · ' : ''}Percurso de ${fmtDist(tot)} · ~${fmtMin(tot / 1000 / 25)} de carro · ~${fmtMin(tot / 1000 / 4.5)} a pé`;
-  };
-  if (!pos) return comoPrevisao();
+  const mostrar = (txt, sub) => { $('navSeta').textContent = SETAS(txt); $('navTxt').innerHTML = `${esc(txt)}<small>${esc(sub)}</small>`; };
+  const resumo = resto => { $('navNome').textContent = nav.nome || 'Destino'; const chega = new Date(Date.now() + resto / 1000 / 25 * 3600000); $('navResto').textContent = `Faltam ${fmtDist(resto)} · ~${fmtMin(resto / 1000 / 25)} de carro (chegada ${chega.toTimeString().slice(0, 5)}) · ~${fmtMin(resto / 1000 / 4.5)} a pé`; };
+  if (!pos) { const p1 = nav.ind.lst[0]; mostrar(p1.txt, 'a ' + fmtDist(p1.d + r.entrada) + ' do início'); resumo(r.entrada + nav.total + r.saida); return; }
   const [x, y] = R.xy(pos.lng, pos.lat);
-  let best = {d: Infinity, s: 0};
+  let best = {d: Infinity, s: 0, i: 1, px: x, py: y};
   for (let i = 1; i < P.length; i++) {
     const ax = P[i - 1][0], ay = P[i - 1][1], dx = P[i][0] - ax, dy = P[i][1] - ay, L2 = dx * dx + dy * dy;
     let t = L2 ? ((x - ax) * dx + (y - ay) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t));
-    const d = Math.hypot(x - ax - t * dx, y - ay - t * dy); if (d < best.d) best = {d, s: cum[i - 1] + t * Math.sqrt(L2)};
+    const d = Math.hypot(x - ax - t * dx, y - ay - t * dy); if (d < best.d) best = {d, s: cum[i - 1] + t * Math.sqrt(L2), i, px: ax + t * dx, py: ay + t * dy, g: Math.atan2(dx, dy) * 180 / Math.PI};
   }
   const ao = best.s, fora = best.d;
-  if (nav.origem && !nav.seguido) { if (fora <= 40 && pos.acc < 40) nav.seguido = true; else return comoPrevisao(); }
-  // saiu do percurso: recalcula (a partir daí conta a posição do GPS)
+  // seta da posição: direção do caminho (ou do movimento, fora dele)
+  let rumo = best.g;
+  if (fora > 25) { const u = nav.ultimo; if (u && Math.hypot(x - u[0], y - u[1]) > 4) rumo = Math.atan2(x - u[0], y - u[1]) * 180 / Math.PI; else rumo = nav.rumo || 0; }
+  if (!nav.ultimo || Math.hypot(x - nav.ultimo[0], y - nav.ultimo[1]) > 4) nav.ultimo = [x, y];
+  nav.rumo = rumo;
+  if (meMk) { meMk.setIcon(iconeSeta(rumo)); if (meCirc) meCirc.setStyle({opacity: 0, fillOpacity: .08}); }
+  camara(L.latLng(pos.lat, pos.lng), rumo);
+  if (nav.origem && !nav.seguido) {
+    if (fora <= 40 && pos.acc < 40) nav.seguido = true;
+    else { const p1 = nav.ind.lst[0]; mostrar('Vá até ao início do percurso', 'fica a ' + fmtDist(map.distance([pos.lat, pos.lng], nav.o))); resumo(r.entrada + nav.total + r.saida); return; }
+  }
+  // saiu do percurso: recalcula a partir da posição do GPS
   if (fora > 40 && ao > 30 && pos.acc < 40) { if (++nav.fora >= 3) { toast('A recalcular o percurso…'); falar('A recalcular'); nav.origem = null; limparOrigem(); $('navDe').style.display = 'none'; return calcularNav(); } } else nav.fora = 0;
+  // parte do percurso que falta
+  nav.resto.setLatLngs([R.ll(best.px, best.py)].concat(nav.lls.slice(best.i)));
   const [dx0, dy0] = R.xy(nav.dest[1], nav.dest[0]), aoDestino = Math.hypot(x - dx0, y - dy0);
   const resto = nav.total - ao < 15 ? aoDestino : Math.max(0, nav.total - ao) + r.saida;
   const prox = nav.ind.lst.find(v => v.d > ao + 8) || nav.ind.lst[nav.ind.lst.length - 1];
@@ -1813,8 +1875,7 @@ function navAtualizar() {
   let txt = prox.txt, sub = 'daqui a ' + fmtDist(falta);
   if (ao < 5 && fora > 25) { txt = 'Vá até ao caminho'; sub = 'a ' + fmtDist(fora) + ' daqui (linha tracejada)'; }
   if (prox.fim && r.saida > 25 && falta < 15) { txt = 'Deixe o caminho'; sub = 'o destino fica a ' + fmtDist(r.saida) + ' (linha tracejada)'; }
-  $('navSeta').textContent = SETAS(txt); $('navTxt').innerHTML = `${esc(txt)}<small>${esc(sub)}</small>`;
-  $('navResto').textContent = `${nav.nome ? nav.nome + ' · ' : ''}Faltam ${fmtDist(resto)} · ~${fmtMin(resto / 1000 / 25)} de carro · ~${fmtMin(resto / 1000 / 4.5)} a pé`;
+  mostrar(txt, sub); resumo(resto);
   const k = nav.ind.lst.indexOf(prox);
   if (!prox.fim && falta < 130 && falta > 40 && !nav.avisos.has('l' + k)) { nav.avisos.add('l' + k); falar(`Daqui a ${Math.round(falta / 10) * 10} metros, ${txt.toLowerCase()}`); }
   if (!prox.fim && falta <= 30 && !nav.avisos.has('c' + k)) { nav.avisos.add('c' + k); nav.avisos.add('l' + k); falar(txt); }
@@ -1823,11 +1884,16 @@ function navAtualizar() {
 function terminarNav(silencio) {
   if (!nav) return;
   map.removeLayer(nav.camada); nav = null; if (!silencio) limparOrigem();
-  $('nav').classList.remove('on'); document.body.classList.remove('navegar');
+  $('nav').classList.remove('on'); document.body.classList.remove('navegar', 'nav-resumo', 'nav-guiar', 'nav-solto');
+  if (meMk) { meMk.setIcon(iconeMe()); if (meCirc) meCirc.setStyle({opacity: 1, fillOpacity: .15}); }
   if (wake && !rec) { try { wake.release(); } catch (e) {} wake = null; }
   if (!silencio) try { speechSynthesis.cancel(); } catch (e) {}
 }
 $('bNavFim').onclick = () => terminarNav();
+$('bNavIr').onclick = () => comecarNav();
+$('bNavVer').onclick = () => { soltar(true); verPercurso(); };
+$('bNavCentrar').onclick = () => { soltar(false); if (pos) camara(L.latLng(pos.lat, pos.lng), nav.rumo); };
+map.on('dragstart', () => { if (nav && nav.modo === 'guiar') soltar(true); });
 $('bNavAqui').onclick = () => { if (!nav) return; const d = nav.dest; limparOrigem(); irPara(L.latLng(d[0], d[1]), {alvos: nav.alvos, nome: nav.nome}); };
 $('bNavVoz').onclick = () => { navVoz = !navVoz; ls.set('np_voz', navVoz); $('bNavVoz').classList.toggle('off', !navVoz); if (navVoz) falar('Voz ligada'); else try { speechSynthesis.cancel(); } catch (e) {} };
 /* toque longo no mapa: ir para esse sítio */
