@@ -281,12 +281,14 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 20 dez 2026 (d)</p>
+      <p id="versao">NavPer · versão de 20 dez 2026 (e)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
       <input id="procura" type="search" placeholder="Procurar camada (ex.: julho 2025)" autocomplete="off">
       <div id="biblio"></div>
+      <div id="driveBox" style="display:none;margin-top:14px"><button id="bDrive" type="button" style="width:100%">🔎 Procurar camadas na Drive…</button>
+        <p class="msg" style="margin-top:6px">Para importar uma camada GeoJSON de qualquer pasta da sua Drive.</p></div>
       <p class="msg">A biblioteca mostra as camadas das pastas de dados da Drive (só de leitura). As camadas criadas na app ficam em "As minhas camadas" e podem ser editadas.</p>
     </div>
   </div>
@@ -768,6 +770,7 @@ function itemMapa(i) {
 }
 function listaCamadas() {
   atualizarConta();
+  $('driveBox').style.display = EU && EU.perfil === 'total' ? '' : 'none';
   const ids = noMapa.filter(id => catalogo.some(i => i.id === id));
   $('lista').innerHTML = ids.length ? ids.slice().reverse().map(id => itemMapa(catalogo.find(i => i.id === id))).join('') : '<p class="msg">Nenhuma camada no mapa.</p>';
   const f = filtro.trim().toLowerCase();
@@ -795,6 +798,7 @@ $('biblio').addEventListener('click', e => {
   noMapa.includes(b.dataset.id) ? tirarDoMapa(b.dataset.id) : porNoMapa(b.dataset.id);
 });
 $('procura').addEventListener('input', e => { filtro = e.target.value; listaCamadas(); });
+$('bDrive').addEventListener('click', procurarDrive);
 $('lista').addEventListener('click', e => {
   const row = e.target.closest('.cam'), b = e.target.closest('button'); if (!row || !b) return;
   const id = row.dataset.id, c = carregadas[id];
@@ -1121,7 +1125,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '20 dez 2026 (d)';
+const VERSAO_APP = '20 dez 2026 (e)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1363,6 +1367,39 @@ function tornarEditavel(c) {
     if (estilos[c.id]) { delete estilos[c.id]; ls.set('np_estilos', estilos); }
     fecharPainel(); await carregar(); toast(`"${r.nome}" já é editável.`);
   });
+}
+/* Procurar uma camada GeoJSON em qualquer pasta da Drive e importá-la (só Edição total) */
+function procurarDrive() {
+  const mb = b => b >= 1e6 ? (b / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' kB';
+  const dt = t => new Date(t).toLocaleDateString('pt-PT');
+  let res = [];
+  abrirDlg(`<h2>Procurar na Drive</h2><p class="msg">Escreva parte do nome do ficheiro (ex.: Contagem 2025, Sementeiras). Só aparecem ficheiros GeoJSON.</p>
+    <div style="display:flex;gap:6px;align-items:center"><input id="f_dq" name="dq" type="search" placeholder="Nome da camada" autocomplete="off" style="flex:1"><button type="button" id="bDq" class="pri">Procurar</button></div>
+    <div id="dRes" style="margin-top:10px;max-height:50vh;overflow:auto"></div>
+    <div class="dlgb"><button value="cancel">Fechar</button></div>`, () => false);
+  const q = $('f_dq'), out = $('dRes');
+  const correr = async () => {
+    const t = q.value.trim(); if (!t) { out.innerHTML = ''; return; }
+    out.innerHTML = '<p class="msg">A procurar…</p>';
+    try { res = await api('procurarDrive', {q: t}); }
+    catch (e) { out.innerHTML = `<p class="erro">Não consegui procurar. ${esc(e.message || e)}</p>`; return; }
+    out.innerHTML = res.length ? res.map((r, k) => `<button type="button" class="dest" data-k="${k}" ${r.grande ? 'disabled' : ''}><b>${esc(r.nome)}</b><br><small style="color:var(--mut)">${esc(r.pasta)} · ${mb(r.bytes)} · ${dt(r.mod)}${r.grande ? ' · grande demais' : r.naApp ? ' · já está na app' : ''}</small></button>`).join('')
+      : '<p class="msg">Não encontrei nenhum ficheiro GeoJSON com esse nome.</p>';
+  };
+  $('bDq').onclick = correr;
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); correr(); } });
+  out.onclick = e => {
+    const b = e.target.closest('button[data-k]'); if (!b) return;
+    const r = res[+b.dataset.k]; if (!r) return;
+    if (r.naApp) { const id = r.naApp; dlg.close(); if (!noMapa.includes(id)) { noMapa.push(id); ls.set('np_mapa', noMapa); } porNoMapa(id, true); fecharPainel(); return; }
+    confirmar(`Importar "${r.nome}"? Fica em "Importadas", na app, e pode ser editada. O ficheiro original na Drive não muda.`, 'Importar', async () => {
+      let x; try { x = await api('copiarParaEditar', {id: r.id, categoria: 'Importadas', importar: true}); }
+      catch (er) { aviso('Não importei', esc(er.message || er)); return; }
+      await carregar(); noMapa = noMapa.filter(i => i !== x.id); noMapa.push(x.id); ls.set('np_mapa', noMapa);
+      fecharPainel(); await porNoMapa(x.id, true); toast(`"${x.nome}" importada.`);
+    });
+  };
+  setTimeout(() => q.focus(), 50);
 }
 async function apagarCamada(c) {
   if (!String(c.id).startsWith('tmp:')) {
