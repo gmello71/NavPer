@@ -164,6 +164,7 @@ details{border-bottom:1px solid var(--line)}
 summary{padding:12px 4px;font-weight:600;cursor:pointer;list-style-position:inside}
 summary small{color:var(--mut);font-weight:400;margin-left:4px}
 .bwrap{display:flex;gap:6px;align-items:stretch}.bwrap .bi{flex:1;width:auto}
+.bcfg{flex:none;width:40px;min-height:44px;border-radius:8px;font-size:20px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center}
 .bdel{flex:none;width:44px;min-height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#ff8a80}.bdel svg{fill:none;stroke:currentColor;stroke-width:2}
 .bi{display:flex;width:100%;align-items:center;gap:8px;min-height:44px;padding:6px 8px 6px 18px;text-align:left;border-radius:8px;font-weight:400}
 .bi span{flex:1}.bi small{color:var(--mut);white-space:nowrap}
@@ -290,7 +291,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (c)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (d)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -790,12 +791,22 @@ function listaCamadas() {
     grupos[g].sort((a, b) => ordemNome(a).localeCompare(ordemNome(b))).map(i => {
       const on = noMapa.includes(i.id);
       const bt = `<button class="bi${on ? ' on' : ''}" data-id="${esc(i.id)}" ${i.grande ? 'disabled' : ''}><span>${esc(nomeBonito(i))}</span><small>${i.grande ? 'grande demais' : on ? 'no mapa ✓' : '＋'}</small></button>`;
-      return i.editavel && pode.camada({info: i, meta: i.meta}) ? `<div class="bwrap">${bt}<button class="bdel" data-del="${esc(i.id)}" aria-label="Apagar a camada ${esc(nomeBonito(i))}"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div>` : bt;
+      const cfg = i.grande ? '' : `<button class="bcfg" data-cfg="${esc(i.id)}" aria-label="Opções da camada ${esc(nomeBonito(i))}">⋯</button>`;
+      const del = i.editavel && pode.camada({info: i, meta: i.meta}) ? `<button class="bdel" data-del="${esc(i.id)}" aria-label="Apagar a camada ${esc(nomeBonito(i))}"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>` : '';
+      return cfg || del ? `<div class="bwrap">${bt}${cfg}${del}</div>` : bt;
     }).join('') + '</details>').join('') || '<p class="msg">Nada encontrado.</p>';
   legenda();
 }
 $('biblio').addEventListener('toggle', e => { const d = e.target; if (d.tagName !== 'DETAILS' || filtro) return; d.open ? abertos.add(d.dataset.g) : abertos.delete(d.dataset.g); ls.set('np_grupos', [...abertos]); }, true);
-$('biblio').addEventListener('click', e => {
+$('biblio').addEventListener('click', async e => {
+  const g = e.target.closest('.bcfg');
+  if (g) { // opções da camada a partir da Biblioteca (não é preciso pô-la no mapa)
+    const id = g.dataset.cfg, i = catalogo.find(x => x.id === id); if (!i) return;
+    const jaHavia = !!carregadas[id];
+    let c; try { c = await carregarCamada(i); } catch (er) { aviso('Não consegui abrir', esc(er.message || er)); return; }
+    if (!jaHavia) c.visivel = noMapa.includes(id);
+    configCamada(c); return;
+  }
   const d = e.target.closest('.bdel');
   if (d) {
     const id = d.dataset.del, i = catalogo.find(x => x.id === id); if (!i) return;
@@ -1134,7 +1145,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (c)';
+const VERSAO_APP = '21 dez 2026 (d)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1303,9 +1314,12 @@ function configCamada(c) {
   const corHex = /^#[0-9a-f]{6}$/i.test(e.cor) ? e.cor : '#ffb000';
   const autor = c.info.editavel && m.criado_por_nome ? `<p class="msg">Criada por ${esc(m.criado_por_nome)}${m.criado_em ? ' em ' + esc(String(m.criado_em).slice(0, 16)) : ''}</p>` : '';
   abrirDlg(`<h2>${esc(nomeBonito(c.info))}</h2>${autor}${ed ? campo('nome', 'Nome', c.meta.nome) + '<p class="erro" id="nomeErr"></p>' + campoCategoria(grupoDe(c.info)) : `<p class="msg">${esc(grupoDe(c.info))} · ${c.info.editavel ? (pode.acrescentar() ? 'pode acrescentar elementos; nome e campos só quem a criou ou tem Edição total' : 'só de leitura') : 'só de leitura'}</p>`}
+    ${(() => { const f1 = c.fc.features.length === 1 && c.info.editavel ? c.fc.features[0] : null;
+      if (f1 && pode.elemento(c, f1)) return `<label for="f_outrosCam">Outros nomes deste local <small style="color:var(--mut)">(separados por vírgulas; aparecem no "Ir para…")</small></label><input id="f_outrosCam" name="outrosCam" type="text" value="${esc(f1.properties.outros_nomes || '')}" autocomplete="off">`;
+      return c.info.editavel && c.fc.features.length > 1 ? '<p class="msg">Para dar outros nomes a um local desta camada: toque nele no mapa → Editar dados.</p>' : ''; })()}
     <label for="f_cor">Cor</label><input id="f_cor" name="cor" type="color" value="${esc(corHex)}">
     ${controlosEstilo(c)}
-    <p class="msg">${c.fc.features.length} elementos</p>
+    <p class="msg">${c.fc.features.length} ${c.fc.features.length === 1 ? 'elemento' : 'elementos'}</p>
     ${ed ? editorCampos(camposDe(c)) : ''}
     <div class="dlgb"><button value="tab">Ver tabela de dados</button></div>
     ${!c.info.editavel && EU && EU.perfil === 'total' ? '<div class="dlgb"><button value="copiar" class="pri">Tornar editável</button></div><p class="msg" style="margin-top:2px">Para mudar nome, forma, elementos e campos. O ficheiro original do ArcGIS fica intacto na Drive.</p>' : ''}
@@ -1318,6 +1332,8 @@ function configCamada(c) {
       if (v === 'ed' || v === 'del') desenhar(c);
       if (v === 'ed') { fecharPainel(); porAtiva(c.id); return; }
       if (v === 'del') { setTimeout(() => confirmarApagarCamada(c, c.fc.features.length), 50); return; }
+      if (fd.has('outrosCam')) { const f1 = c.fc.features[0], p = f1.properties, on = juntarOutros(fd.get('outrosCam'));
+        if (on !== (p.outros_nomes || '')) { if (on) p.outros_nomes = on; else delete p.outros_nomes; p.editado = agora(); if (EU) p.editado_por_nome = EU.nome; enfileirar(c, {up: [f1]}); } }
       if (ed) {
         const nn = String(fd.get('nome') || '').trim();
         if (nn && nomeRepetido(nn, c.id)) { $('nomeErr').textContent = 'Já existe uma camada com esse nome. Escolha outro.'; $('f_nome').focus(); return false; }
