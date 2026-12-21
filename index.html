@@ -100,6 +100,7 @@ body.navegar #navB{display:block}
 body.nav-resumo #navAlt.on{display:flex}
 #navAlt button{flex:none!important;height:auto!important;min-height:40px;display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px!important;font-weight:400!important;border:2px solid transparent}
 #navAlt button.sel{border-color:#1a73e8;background:rgba(26,115,232,.22)!important}
+#navAlt .bprinc{justify-content:center;font-weight:600!important;color:#ffb74d}
 #navAlt i{width:12px;height:12px;border-radius:50%;flex:none}
 #navAlt span{flex:1;line-height:1.25}#navAlt small{opacity:.75;white-space:nowrap}
 .altEtq{background:#fff;color:#111;border-radius:10px;padding:2px 7px;font:600 12px system-ui,sans-serif;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.4);transform:translate(-50%,-50%);display:inline-block}
@@ -291,7 +292,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (f)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (g)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -612,7 +613,7 @@ function desenhar(c) {
       l.on('click', ev => { if (tocarPonto || (rec && rec.modo === 'mapa')) { map.closePopup(); map.fire('click', {latlng: ev.latlng}); } });
       const p = f.properties || {}, modo = modoRotulo(c, e, x);
       const txt = modo === 'camada' ? (c.meta.nome || nomeBonito(c.info)) : modo === 'elemento' ? p[campoRotulo(c, e, x)] : null;
-      if (txt != null && txt !== '') l.bindTooltip(esc(txt), {permanent: true, direction: 'center', className: 'rot'});
+      if (txt != null && txt !== '') { const pt = /Point/.test(f.geometry.type); l.bindTooltip(esc(txt), {permanent: true, direction: pt ? 'right' : 'center', offset: pt ? [6, 0] : [0, 0], className: 'rot'}); }
     }
   });
   if (c.visivel) c.grupo.addTo(map);
@@ -1156,7 +1157,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (f)';
+const VERSAO_APP = '21 dez 2026 (g)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1739,7 +1740,24 @@ function criarRede(fc, fcLig) {
     const pai = [...Array(nc).keys()], raiz = c => { while (pai[c] !== c) c = pai[c] = pai[pai[c]]; return c; };
     pares.forEach(([d, i, j]) => { const a = raiz(comp[i]), b = raiz(comp[j]); if (a !== b) { pai[a] = b; ligar(i, j); } });
   }
-  return {X, Y, adj, xy, ll, maisPerto, partir, kx, ky, ligacoes};
+  return {X, Y, adj, xy, ll, maisPerto, partir, kx, ky, ligacoes, princ: new Set()};
+}
+
+/* Caminhos principais (camada "Caminhos principais", linhas): os troços da rede que ficam em cima destas linhas
+   contam como mais curtos (FATOR_PRINC), para o percurso os preferir mesmo que não sejam os mais curtos. */
+const FATOR_PRINC = 0.6, NOME_PRINC = 'Caminhos principais';
+function marcarPrincipais(R, fcP) {
+  R.princ = new Set(); if (!fcP) return;
+  const CEL = 40, gr = new Map(), segs = [];
+  (fcP.features || []).forEach(f => { const g = f && f.geometry; if (!g) return; (g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : []).forEach(cs => {
+    for (let k = 1; k < cs.length; k++) { const a = R.xy(cs[k - 1][0], cs[k - 1][1]), b = R.xy(cs[k][0], cs[k][1]), i = segs.length; segs.push([a, b]);
+      for (let cx = Math.floor(Math.min(a[0], b[0]) / CEL); cx <= Math.floor(Math.max(a[0], b[0]) / CEL); cx++) for (let cy = Math.floor(Math.min(a[1], b[1]) / CEL); cy <= Math.floor(Math.max(a[1], b[1]) / CEL); cy++) { const kk = cx + ',' + cy; if (!gr.has(kk)) gr.set(kk, []); gr.get(kk).push(i); } } }); });
+  if (!segs.length) return;
+  const dist = (x, y) => { let best = Infinity; const cx = Math.floor(x / CEL), cy = Math.floor(y / CEL);
+    for (let ax = cx - 1; ax <= cx + 1; ax++) for (let ay = cy - 1; ay <= cy + 1; ay++) (gr.get(ax + ',' + ay) || []).forEach(i => { const [a, b] = segs[i], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; let t = L2 ? ((x - a[0]) * dx + (y - a[1]) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t)); best = Math.min(best, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy)); });
+    return best; };
+  for (let i = 0; i < R.X.length; i++) R.adj[i].forEach((w, j) => { if (j < i) return;
+    if (dist((R.X[i] + R.X[j]) / 2, (R.Y[i] + R.Y[j]) / 2) <= 4 && dist(R.X[i], R.Y[i]) <= 6 && dist(R.X[j], R.Y[j]) <= 6) R.princ.add(i + ',' + j); });
 }
 
 /* Dijkstra entre um ponto (lat, lng) e um destino: um ponto, ou uma lista de pontos (vai para o que fica mais perto pela rede).
@@ -1774,7 +1792,7 @@ function percurso(R, de, para, pen) { // pen: Map 'a,b' -> fator (para procurar 
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
   while (heap.length) {
     const [d, i] = pop(); if (feito.has(i)) continue; feito.add(i); if (i === T) break;
-    viz(i).forEach((w, j) => { const f = pen && i >= 0 && j >= 0 ? pen.get(i < j ? i + ',' + j : j + ',' + i) : 0; const nd = d + (f ? w * f : w); if (!dist.has(j) || nd < dist.get(j)) { dist.set(j, nd); ant.set(j, i); push(nd, j); } });
+    viz(i).forEach((w, j) => { let f = 1; if (i >= 0 && j >= 0) { const key = i < j ? i + ',' + j : j + ',' + i; if (pen && pen.has(key)) f *= pen.get(key); if (R.princ && R.princ.has(key)) f *= FATOR_PRINC; } const nd = d + w * f; if (!dist.has(j) || nd < dist.get(j)) { dist.set(j, nd); ant.set(j, i); push(nd, j); } });
   }
   if (!dist.has(T)) return null;
   const nos = []; for (let i = T; i !== undefined; i = ant.get(i)) nos.unshift(i);
@@ -1788,6 +1806,7 @@ function percurso(R, de, para, pen) { // pen: Map 'a,b' -> fator (para procurar 
 /* Até 3 percursos diferentes (como o Waze): depois do melhor, torna mais "caros" os troços já usados e volta a procurar.
    Só fica um percurso novo se não for muito mais comprido e se for, em boa parte, por outros caminhos. */
 const arestasRota = r => { const m = new Map(); for (let k = 1; k < r.nosIds.length; k++) { const a = r.nosIds[k - 1], b = r.nosIds[k]; if (a < 0 || b < 0) continue; const key = a < b ? a + ',' + b : b + ',' + a; m.set(key, Math.hypot(r.pts[k][0] - r.pts[k - 1][0], r.pts[k][1] - r.pts[k - 1][1])); } return m; };
+const princRota = (R, r) => { let t = 0; r.ar.forEach((w, k) => { if (R.princ && R.princ.has(k)) t += w; }); return t; };
 const comprRota = r => { let t = r.entrada + r.saida; for (let k = 1; k < r.pts.length; k++) t += Math.hypot(r.pts[k][0] - r.pts[k - 1][0], r.pts[k][1] - r.pts[k - 1][1]); return t; };
 function percursos(R, de, para, max) {
   const r1 = percurso(R, de, para); if (!r1) return [];
@@ -1804,7 +1823,7 @@ function percursos(R, de, para, max) {
   return [lst[0]].concat(lst.slice(1).sort((p, q) => p.comp - q.comp));
 }
 const CORES_ALT = ['#1a73e8', '#9aa0a6', '#9aa0a6'];
-const VEL_CARRO = 20, VEL_PE = 4.5; // km/h usados para estimar os tempos
+const VEL_CARRO = 20, VEL_PE = 4; // km/h usados para estimar os tempos
 const PONTA_MAX = 150; // m: uma ponta da linha de portas só conta se tiver um caminho a menos disto
 
 /* Indicações de viragem ao longo do percurso (em metros, coordenadas locais) */
@@ -1849,6 +1868,7 @@ function marcarOrigem(ll, calado) {
 function limparOrigem() { origemFixa = null; if (mkOrigem) { map.removeLayer(mkOrigem); mkOrigem = null; } }
 const nomeCam = i => ((i.meta && i.meta.nome) || i.nome || '');
 const infoCaminhos = () => catalogo.find(i => /^caminhos$/i.test(nomeCam(i)) && !i.editavel) || catalogo.find(i => /^caminhos$/i.test(nomeCam(i)));
+const infoPrincipais = () => catalogo.find(i => nomeCam(i).toLowerCase() === NOME_PRINC.toLowerCase());
 const infoLigacoes = () => catalogo.find(i => /^liga[cç][oõ]es.*caminhos/i.test(nomeCam(i)));
 async function lerFc(info) {
   const c = carregadas[info.id]; if (c) return c.fc;
@@ -1860,10 +1880,11 @@ async function redeCaminhos() {
   const info = infoCaminhos(); if (!info) return null;
   const lig = infoLigacoes();
   const marca = i => { if (!i) return '-'; const c = carregadas[i.id]; return i.id + ':' + (c ? c.fc.features.length + ':' + (c.mod || '') : i.mod); };
-  const chaveR = marca(info) + '|' + marca(lig);
-  if (redeCache && redeCache.k === chaveR) return redeCache.R;
+  const pr = infoPrincipais();
+  const chaveR = marca(info) + '|' + marca(lig), chaveP = marca(pr);
+  if (redeCache && redeCache.k === chaveR) { if (redeCache.kp !== chaveP) { marcarPrincipais(redeCache.R, pr ? await lerFc(pr).catch(() => null) : null); redeCache.kp = chaveP; } return redeCache.R; }
   const fc = await lerFc(info), fl = lig ? await lerFc(lig) : null;
-  const R = criarRede(fc, fl); redeCache = {k: chaveR, R}; return R;
+  const R = criarRede(fc, fl); marcarPrincipais(R, pr ? await lerFc(pr).catch(() => null) : null); redeCache = {k: chaveR, kp: chaveP, R}; return R;
 }
 const fmtDist = m => m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1).replace('.', ',') + ' km' : (Math.round(m / 10) * 10 || Math.round(m)) + ' m';
 const fmtMin = h => { const m = Math.max(1, Math.round(h * 60)); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; };
@@ -1952,8 +1973,11 @@ function escolherAlt(k) {
   $('navResto').textContent = `${fmtDist(tot)} · ~${fmtMin(tot / 1000 / VEL_CARRO)} de carro · ~${fmtMin(tot / 1000 / VEL_PE)} a pé`;
   const box = $('navAlt'), n = nav.alts.length;
   box.classList.toggle('on', n > 1);
-  const melhor = nav.alts[0].comp;
-  box.innerHTML = n > 1 ? nav.alts.map((a, j) => `<button type="button" data-k="${j}" class="${j === k ? 'sel' : ''}"><i style="background:${j === k ? '#1a73e8' : '#9aa0a6'}"></i><span>${a.etq && new Set(nav.alts.map(x => x.etq)).size > 1 ? `<b>${esc(a.etq)}</b><br>` : ''}<b>${fmtDist(a.comp)}</b> · 🚙 ${fmtMin(a.comp / 1000 / VEL_CARRO)} · 🚶 ${fmtMin(a.comp / 1000 / VEL_PE)}</span><small>${j === 0 ? 'mais curto' : '+' + fmtDist(a.comp - melhor)}</small></button>`).join('') : '';
+  const melhor = Math.min(...nav.alts.map(a => a.comp));
+  nav.alts.forEach(a => { a.pp = a.ar ? princRota(nav.R, a) / Math.max(1, a.comp) : 0; });
+  box.innerHTML = n > 1 ? nav.alts.map((a, j) => `<button type="button" data-k="${j}" class="${j === k ? 'sel' : ''}"><i style="background:${j === k ? '#1a73e8' : '#9aa0a6'}"></i><span>${a.etq && new Set(nav.alts.map(x => x.etq)).size > 1 ? `<b>${esc(a.etq)}</b><br>` : ''}<b>${fmtDist(a.comp)}</b> · 🚙 ${fmtMin(a.comp / 1000 / VEL_CARRO)} · 🚶 ${fmtMin(a.comp / 1000 / VEL_PE)}</span><small>${a.pp > .5 ? '★ ' : ''}${a.comp - melhor < 5 ? 'mais curto' : '+' + fmtDist(a.comp - melhor)}</small></button>`).join('') : '';
+  if (podePrinc()) box.innerHTML += r.pp > .9 ? '<p class="msg" style="margin:2px 0 0">★ Este percurso já vai pelo caminho principal.</p>' : '<button type="button" id="bPrinc" class="bprinc">★ Definir este como caminho principal</button>';
+  box.classList.toggle('on', n > 1 || podePrinc());
 }
 function desenharAlts() {
   if (nav.altCam) nav.camada.removeLayer(nav.altCam);
@@ -1974,7 +1998,20 @@ function desenharAlts() {
       .on('click', ev => { L.DomEvent.stop(ev); escolherAlt(j); }).addTo(nav.altCam);
   });
 }
-$('navAlt').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) escolherAlt(+b.dataset.k); });
+$('navAlt').addEventListener('click', e => { if (e.target.closest('#bPrinc')) { definirPrincipal(); return; } const b = e.target.closest('button[data-k]'); if (b) escolherAlt(+b.dataset.k); });
+const podePrinc = () => { const i = infoPrincipais(); return i ? pode.acrescentar() : pode.criar(); };
+/* guarda o percurso escolhido na camada "Caminhos principais"; daí em diante os percursos preferem estes troços */
+function definirPrincipal() {
+  if (!nav || !nav.rota) return;
+  const r = nav.rota, R = nav.R, coords = r.pts.map(p => { const q = R.ll(p[0], p[1]); return [+q[1].toFixed(7), +q[0].toFixed(7)]; });
+  confirmar(`Definir este percurso (${fmtDist(r.comp || nav.total)}) como caminho principal? Fica na camada "${NOME_PRINC}" e os percursos passam a preferir estes caminhos, mesmo que não sejam os mais curtos. Para desfazer, apague a linha nessa camada.`, 'Definir', async () => {
+    let i = infoPrincipais();
+    if (!i) { const c = novaCamada(NOME_PRINC, 'linha', '#ff9800', [], 'Base'); i = c.info; }
+    await juntarA(i.id, {type: 'Feature', properties: {_id: uid(), nome: nav.nome ? 'Caminho principal para ' + nav.nome : 'Caminho principal', criado: agora(), criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}, geometry: {type: 'LineString', coordinates: coords}});
+    toast('Caminho principal guardado.');
+    if (nav) { const d = nav.dest; irPara(L.latLng(d[0], d[1]), {alvos: nav.alvos, nome: nav.nome, pontas: nav.pontas}); }
+  });
+}
 function comecarNav() {
   if (!nav || !nav.rota) return;
   if (nav.altCam) { nav.camada.removeLayer(nav.altCam); nav.altCam = null; }
