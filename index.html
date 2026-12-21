@@ -33,7 +33,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .ib svg{width:22px;height:22px;flex:none;color:#fff}
 #tools{bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px 6px calc(env(safe-area-inset-bottom) + 6px)}
 #tools.ed{grid-template-columns:repeat(4,minmax(0,1fr))}
-body.sem-criar #tools:not(.ed){grid-template-columns:repeat(3,minmax(0,1fr))}
+#tools:not(.ed){grid-template-columns:repeat(5,minmax(0,1fr))}
+body.sem-criar #tools:not(.ed){grid-template-columns:repeat(4,minmax(0,1fr))}
+body.sem-criar.sem-gravar #tools:not(.ed){grid-template-columns:repeat(3,minmax(0,1fr))}
+body.sem-gravar #bCaminho{display:none!important}
 #tools [data-m]{display:none}
 #tools:not(.ed) [data-m~=ver],#tools.ed.ponto [data-m~=ponto],#tools.ed.linha [data-m~=traco],#tools.ed.poligono [data-m~=traco],#tools.ed [data-m~=ed]{display:flex}
 #edInfo{grid-column:1/-1;align-items:center;gap:8px;font-size:14px;padding:2px 6px 4px}
@@ -266,6 +269,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
   <div id="edInfo" data-m="ed"><i class="sw" id="edCor"></i><span id="edNome"></span><button class="ib" id="bEdFim" style="height:34px;min-width:auto;padding:0 12px;flex-direction:row;background:rgba(255,255,255,.14);font-size:13px">✓ Concluir</button></div>
   <button id="bGps" data-m="ver ed"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>GPS</button>
   <button id="bIr" data-m="ver"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></svg>Ir para…</button>
+  <button id="bCaminho" data-m="ver"><svg viewBox="0 0 24 24"><path d="M4 21c3-6 4-9 8-11s5-5 8-8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>Gravar caminho</button>
   <button id="bNova" data-m="ver"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nova camada</button>
   <button id="bAdd" data-m="ver"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5zM2 13l10 5 10-5M2 18l10 5 10-5"/></svg>Camadas</button>
   <button id="bPonto" data-m="ponto"><svg viewBox="0 0 24 24"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>Ponto no GPS</button>
@@ -292,7 +296,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (g)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (h)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -644,7 +648,7 @@ function empilhar() { // a ordem da lista "No mapa" (de cima para baixo) é a or
     c.grupo.eachLayer(l => { if (l.setZIndexOffset) l.setZIndexOffset(k * 1000); else if (l.bringToFront && l._map) l.bringToFront(); });
   });
 }
-const ESCONDER = /^(_id|GlobalID.*|OBJECTID.*|esri.*|Shape__.*|Ficheiro_Origem|ficheiro_origem|Creator|Editor|CreationDate|EditDate|longitude|latitude|Longitude|Latitude|centro_lon|centro_lat|criado_por|editado_por|recebido|editado_recebido)$/;
+const ESCONDER = /^(_id|GlobalID.*|OBJECTID.*|esri.*|Shape__.*|Ficheiro_Origem|ficheiro_origem|Creator|Editor|CreationDate|EditDate|longitude|latitude|Longitude|Latitude|centro_lon|centro_lat|criado_por|editado_por|recebido|editado_recebido|pontos_precisao|pontos_tempo)$/;
 const ROT = {nome:'Nome', outros_nomes:'Outros nomes', nota:'Nota', criado:'Criado em', editado:'Alterado em', criado_por_nome:'Criado por', editado_por_nome:'Alterado por', metodo:'Método', precisao:'Precisão média', inicio:'Início'};
 function popupHtml(c, f) {
   const p = f.properties || {};
@@ -1092,6 +1096,7 @@ function nomeRepetido(nome, excepto) {
 }
 function atualizarConta() {
   document.body.classList.toggle('sem-criar', !pode.criar());
+  document.body.classList.toggle('sem-gravar', !pode.acrescentar());
   const el = $('conta'); if (!el) return;
   if (!EU) { el.innerHTML = ''; return; }
   el.innerHTML = `<h3 style="margin-top:0">Utilizador</h3><p>Entrou como <b>${esc(EU.nome)}</b> · ${esc(PERFIS[EU.perfil] || EU.perfil)}</p>
@@ -1157,7 +1162,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (g)';
+const VERSAO_APP = '21 dez 2026 (h)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1562,7 +1567,8 @@ function abrirPainelRec() {
   $('recModo').style.display = nm ? 'none' : '';
   $('sAcc').parentElement.style.visibility = nm ? 'hidden' : '';
   $('rec').classList.toggle('mapa', nm); document.body.classList.toggle('tocar', nm);
-  (nm ? $('bDesenhar') : $('bAndar')).classList.add('on');
+  (rec.caminho ? $('bCaminho') : nm ? $('bDesenhar') : $('bAndar')).classList.add('on');
+  if (rec.caminho) { $('recTit').textContent = 'A gravar o caminho por onde passa'; $('recModo').style.display = 'none'; }
   modoRec(rec.modo); pausaRec(rec.pausa); desenharRec(); manterEcra();
 }
 function modoRec(m) {
@@ -1581,7 +1587,7 @@ $('bMarcar').onclick = () => {
   if (pos.acc > MAX_ACC) { confirmar(`O GPS está com ±${Math.round(pos.acc)} m. Marcar mesmo assim?`, 'Marcar', () => juntar(pos)); return; }
   juntar(pos);
 };
-function juntar(p) { rec.pts.push([+p.lat.toFixed(7), +p.lng.toFixed(7), Math.round(p.acc)]); ls.set('np_rec', rec); desenharRec(); }
+function juntar(p) { rec.pts.push([+p.lat.toFixed(7), +p.lng.toFixed(7), Math.round(p.acc), Date.now()]); ls.set('np_rec', rec); desenharRec(); }
 function novaPosicao() {
   if (!rec) return;
   $('sAcc').textContent = '±' + Math.round(pos.acc) + ' m';
@@ -1600,7 +1606,7 @@ function desenharRec() {
 function fecharRec() {
   if (recLinha) map.removeLayer(recLinha); recLinha = null;
   rec = null; ls.set('np_rec', null);
-  $('rec').style.display = 'none'; $('bAndar').classList.remove('on'); $('bDesenhar').classList.remove('on'); document.body.classList.remove('tocar');
+  $('rec').style.display = 'none'; $('bAndar').classList.remove('on'); $('bDesenhar').classList.remove('on'); $('bCaminho').classList.remove('on'); document.body.classList.remove('tocar');
   if (wake) { wake.release().catch(() => {}); wake = null; }
 }
 $('bFim').onclick = () => {
@@ -1610,6 +1616,7 @@ $('bFim').onclick = () => {
   const prec = Math.round(rec.pts.reduce((s, p) => s + p[2], 0) / rec.pts.length) + ' m';
   const geom = rec.tipo === 'linha' ? {type:'LineString', coordinates: ll} : {type:'Polygon', coordinates: [ll.concat([ll[0]])]};
   const extra = rec.modo === 'mapa' ? {metodo: 'desenho'} : {metodo: 'gps', precisao: prec, inicio: rec.inicio};
+  if (rec.caminho) { guardarCaminhoGravado(geom, prec); return; }
   fecharRec();
   guardarNovo(geom, extra);
 };
@@ -1631,6 +1638,29 @@ map.on('click', e => {
 });
 $('bDesenhar').onclick = () => { const a = camAtiva(); if (a && !rec) iniciarRec(a.meta.tipo, true); };
 $('bTocar').onclick = () => { if (rec) return; tocarPonto = true; $('dica').style.display = 'flex'; $('bTocar').classList.add('on'); document.body.classList.add('tocar'); };
+/* ---------- Gravar caminho: vai gravando por onde se passa, para melhorar a camada dos caminhos ---------- */
+const NOME_GRAV = 'Percursos gravados';
+const infoGravados = () => catalogo.find(i => i.editavel && nomeCam(i).toLowerCase() === NOME_GRAV.toLowerCase());
+$('bCaminho').onclick = () => {
+  if (rec) { abrirPainelRec(); return; }
+  if (!pode.acrescentar() || (!infoGravados() && !pode.criar())) { aviso('Sem licença', `Para gravar caminhos é preciso poder acrescentar elementos à camada "${NOME_GRAV}".`); return; }
+  abrirDlg(`<h2>Gravar caminho</h2><p class="msg">A app vai gravando por onde passa (um ponto a cada 4 m, só com GPS bom). Mantenha o ecrã ligado e a app aberta. No fim toque em Terminar: o percurso fica na camada "${esc(NOME_GRAV)}", para depois juntar aos caminhos.</p>
+    <label for="f_meio">Vai</label><select id="f_meio" name="meio"><option value="carro">de carro</option><option value="a pé">a pé</option><option value="mota">de mota / moto-4</option></select>
+    <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Começar</button></div>`,
+    (v, fd) => { iniciarRec('linha'); rec.caminho = true; rec.meio = fd.get('meio'); ls.set('np_rec', rec); abrirPainelRec(); });
+};
+async function guardarCaminhoGravado(geom, prec) {
+  const r = rec, n = r.pts.length, t0 = r.pts[0][3], t1 = r.pts[n - 1][3];
+  const props = {_id: uid(), nome: 'Percurso ' + String(r.inicio).slice(0, 16), metodo: 'gps', meio: r.meio || '', precisao: prec, inicio: r.inicio, fim: agora(),
+    minutos: t0 && t1 ? Math.round((t1 - t0) / 60000) : undefined, comprimento_m: Math.round(compr(r.pts.map(p => [p[0], p[1]]))),
+    pontos_precisao: r.pts.map(p => p[2]), pontos_tempo: t0 ? r.pts.map(p => p[3] ? Math.round((p[3] - t0) / 1000) : null) : undefined,
+    criado: agora(), criado_por: EU && EU.id, criado_por_nome: EU && EU.nome};
+  fecharRec();
+  let i = infoGravados();
+  if (!i) { const c = novaCamada(NOME_GRAV, 'linha', '#e040fb', [], 'Base'); i = c.info; }
+  await juntarA(i.id, {type: 'Feature', properties: props, geometry: geom});
+  toast(`Caminho gravado (${fmtM(props.comprimento_m)}).`);
+}
 $('bAndar').onclick = () => { const a = camAtiva(); if (a && !rec) iniciarRec(a.meta.tipo); };
 
 /* ---------- Rede de caminhos e percursos ---------- */
