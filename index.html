@@ -310,7 +310,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (n)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (o)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -961,12 +961,17 @@ function aplicarFilaLocal(c) { // mostra o que ainda não foi enviado
   });
 }
 
-/* visitantes: camadas públicas que ainda não tinham visto passam para o mapa (uma vez) */
+/* visitantes: no mapa só ficam a extrema, os Caminhos e os Pontos de interesse.
+   As outras camadas públicas (Montes, Comedouros, Portas, Barragens…) só servem para procurar;
+   "Ver no mapa" mostra uma delas até a app voltar a abrir (ou até se ver outra). */
+const baseV = i => i.papel === 'limite' || /^(caminhos|pontos de interesse)$/i.test(nomeCam(i));
+let tempV = null;
+function tirarTempV(id) { const c = carregadas[id]; if (c && c.grupo) map.removeLayer(c.grupo); delete carregadas[id]; noMapa = noMapa.filter(x => x !== id); ls.set('np_mapa', noMapa); }
 function novasPublicas() {
-  const vistos = ls.get('np_vistos', []), novas = [];
-  noMapa = noMapa.filter(id => { const i = catalogo.find(x => x.id === id); return !(i && escondidaV(i)); });
-  catalogo.forEach(i => { if (publicaV(i) && !vistos.includes(i.id)) { vistos.push(i.id); if (!escondidaV(i) && !noMapa.includes(i.id)) { noMapa.push(i.id); novas.push(i.id); } } });
-  ls.set('np_vistos', vistos); ls.set('np_mapa', noMapa); return novas;
+  const quer = catalogo.filter(baseV).map(i => i.id);
+  noMapa.filter(id => !quer.includes(id) && id !== tempV).forEach(id => { const c = carregadas[id]; if (c && c.grupo) map.removeLayer(c.grupo); delete carregadas[id]; });
+  const novas = quer.filter(id => !noMapa.includes(id));
+  noMapa = quer.concat(tempV && !quer.includes(tempV) ? [tempV] : []); ls.set('np_mapa', noMapa); return novas;
 }
 function trocarPorCopias(l) { // camada do ArcGIS que passou a ter cópia editável: usa a cópia
   return (l || []).map(id => catalogo.some(i => i.id === id) ? id : ((catalogo.find(i => i.meta && i.meta.origem_id === id) || {}).id || id)).filter((x, k, a) => a.indexOf(x) === k);
@@ -1193,7 +1198,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (n)';
+const VERSAO_APP = '21 dez 2026 (o)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -2539,6 +2544,7 @@ async function abrirDescobrir() {
     const x = vis[+(b.dataset.ver ?? b.dataset.ir)]; if (!x) return;
     dlg.close(); fecharPainel();
     if (b.dataset.ir != null) { irPara(L.latLng(x.ll[0], x.ll[1]), {alvos: x.alvos, nome: x.nome, pontas: x.pontas}); return; }
+    if (VISITA && !baseV(x.info)) { if (tempV && tempV !== x.info.id) tirarTempV(tempV); tempV = x.info.id; }
     if (!noMapa.includes(x.info.id)) porNoMapa(x.info.id);
     map.setView(x.ll, 17);
     const c = carregadas[x.info.id]; if (c && c.grupo) c.grupo.eachLayer(l => { if (x.f && l._ft === x.f) setTimeout(() => l.openPopup(), 300); });
