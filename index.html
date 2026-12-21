@@ -299,18 +299,18 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
   <div id="abas" class="soG"><button data-v="vMapa" class="on">No mapa</button><button data-v="vBiblio">＋ Biblioteca</button></div></div>
   <div class="corpo">
     <div class="vista on" id="vMapa">
-      <h3>Fundo</h3>
-      <div class="seg" id="fundo"><button data-f="dgt" class="on">Satélite DGT</button><button data-f="sat">Satélite Esri</button><button data-f="mapa">Mapa</button><button data-f="nada">Nenhum</button></div>
+      <h3 class="soG">Fundo</h3>
+      <div class="seg soG" id="fundo"><button data-f="dgt" class="on">Satélite DGT</button><button data-f="sat">Satélite Esri</button><button data-f="mapa">Mapa</button><button data-f="nada">Nenhum</button></div>
       <h3 class="soG">No mapa</h3>
       <div id="lista" class="soG"></div>
       <button class="mais soG" id="bIrBiblio">＋ Acrescentar camadas</button>
       <h3>Sem rede</h3>
-      <p class="msg" style="margin-top:0">Guarda neste telemóvel a imagem de satélite da herdade (a do fundo escolhido: DGT ou Esri) (cerca de 2300 imagens, 40 a 70 MB). Fazer com Wi-Fi. As camadas que estão no mapa também ficam guardadas.</p>
+      <p class="msg" style="margin-top:0">Guarda neste telemóvel a imagem de satélite da herdade<span class="soG"> (a do fundo escolhido: DGT ou Esri)</span> (cerca de 2300 imagens, 40 a 70 MB). Fazer com Wi-Fi. As camadas que estão no mapa também ficam guardadas.</p>
       <div class="row"><button id="bSat" class="pri">Guardar satélite para sem rede</button></div>
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (p)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (q)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -509,12 +509,12 @@ const fundos = {
   mapa: L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxNativeZoom:19, maxZoom:21, attribution:'© OpenStreetMap'}),
   nada: null
 };
-let fundo = ls.get('np_fundo2', 'dgt');
+let fundo = VISITA ? 'sat' : ls.get('np_fundo2', 'dgt'); // a app dos visitantes usa sempre o satélite da Esri
 function porFundo(f) {
   Object.values(fundos).forEach(t => t && map.removeLayer(t));
   const real = !navigator.onLine && fundos[f + 'Off'] ? f + 'Off' : f;
   if (fundos[real]) fundos[real].addTo(map);
-  fundo = f; ls.set('np_fundo2', f);
+  fundo = f; if (!VISITA) ls.set('np_fundo2', f);
   document.querySelectorAll('#fundo button').forEach(b => b.classList.toggle('on', b.dataset.f === f));
 }
 porFundo(fundo);
@@ -1198,7 +1198,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (p)';
+const VERSAO_APP = '21 dez 2026 (q)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -2392,6 +2392,9 @@ async function arrancar() {
    Só navegar, ver os pontos de interesse e guardar pontos pessoais. Conta com email e password,
    criada a partir de um convite pessoal (link com ?convite=…). Tudo passa pelas ações v_ do servidor. */
 let pessoais = VISITA ? ls.get('np_pessoais', []) : [], camPessoais = null;
+/* caixa "Mostrar password" por baixo do campo da password */
+const OLHO = '<label style="display:flex;gap:8px;align-items:center;margin:6px 0 0;font-weight:400"><input type="checkbox" data-olho style="width:22px;height:22px;flex:none"> Mostrar password</label>';
+document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-olho]')) { const i = $('e_pw'); if (i) i.type = e.target.checked ? 'text' : 'password'; } });
 function apiVisita(acao, dados) {
   const mapa = {config: 'v_config', listar: 'v_listar', ler: 'v_ler'};
   const a = /^v_/.test(acao) ? acao : mapa[acao];
@@ -2419,7 +2422,7 @@ function mostrarEntrada(modo, msg) {
   if (modo === 'entrar') {
     caixa.innerHTML = cab + `<p class="msg">${esc(msg || 'Entre com o email e a password da sua conta.')}</p>
       <label for="e_email">Email</label><input id="e_email" type="email" autocomplete="username" autocapitalize="off">
-      <label for="e_pw">Password</label><input id="e_pw" type="password" autocomplete="current-password" data-noclear>
+      <label for="e_pw">Password</label><input id="e_pw" type="password" autocomplete="current-password" data-noclear>${OLHO}
       <p class="erro" id="entErro"></p><button class="pri" id="e_ok" style="width:100%;height:48px">Entrar</button>
       <p style="text-align:center;margin:14px 0 4px"><button id="e_esq" style="text-decoration:underline;font-weight:400">Esqueci-me da password</button></p>
       <p class="msg" style="margin-top:14px">Só se entra com convite. Se recebeu um convite por email, abra o link desse email.</p>`;
@@ -2436,7 +2439,7 @@ function mostrarEntrada(modo, msg) {
     caixa.innerHTML = cab + `<p class="msg">Escreva o email da sua conta. Vai receber um código para escolher uma password nova.</p>
       <label for="e_email">Email</label><input id="e_email" type="email" autocomplete="username" autocapitalize="off">
       <div id="e_passo2" style="display:none"><label for="e_cod">Código recebido por email</label><input id="e_cod" inputmode="numeric" autocomplete="one-time-code">
-      <label for="e_pw">Password nova (8 caracteres ou mais)</label><input id="e_pw" type="password" autocomplete="new-password" data-noclear></div>
+      <label for="e_pw">Password nova (8 caracteres ou mais)</label><input id="e_pw" type="password" autocomplete="new-password" data-noclear>${OLHO}</div>
       <p class="erro" id="entErro"></p><button class="pri" id="e_ok" style="width:100%;height:48px">Enviar código</button>
       <p style="text-align:center;margin:14px 0 4px"><button id="e_voltar" style="text-decoration:underline;font-weight:400">Voltar</button></p>`;
     let passo = 1;
@@ -2459,7 +2462,7 @@ function mostrarEntrada(modo, msg) {
       <label for="e_email">Email</label><input id="e_email" type="email" autocomplete="username" autocapitalize="off" value="${esc(inv.email)}">
       <div id="e_passo2" style="display:none"><label for="e_cod">Código recebido por email</label><input id="e_cod" inputmode="numeric" autocomplete="one-time-code">
       <label for="e_nome">O seu nome</label><input id="e_nome" autocomplete="name" value="${esc(inv.nome || '')}">
-      <label for="e_pw">Escolha uma password (8 caracteres ou mais)</label><input id="e_pw" type="password" autocomplete="new-password" data-noclear></div>
+      <label for="e_pw">Escolha uma password (8 caracteres ou mais)</label><input id="e_pw" type="password" autocomplete="new-password" data-noclear>${OLHO}</div>
       <p class="erro" id="entErro"></p><button class="pri" id="e_ok" style="width:100%;height:48px">Enviar código para o email</button>
       <p style="text-align:center;margin:14px 0 4px"><button id="e_ja" style="text-decoration:underline;font-weight:400">Já tenho conta</button></p>`;
     let passo = 1;
