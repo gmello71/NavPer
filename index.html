@@ -291,7 +291,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (e)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (f)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -1156,7 +1156,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (e)';
+const VERSAO_APP = '21 dez 2026 (f)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1804,6 +1804,7 @@ function percursos(R, de, para, max) {
   return [lst[0]].concat(lst.slice(1).sort((p, q) => p.comp - q.comp));
 }
 const CORES_ALT = ['#1a73e8', '#9aa0a6', '#9aa0a6'];
+const VEL_CARRO = 20, VEL_PE = 4.5; // km/h usados para estimar os tempos
 const PONTA_MAX = 150; // m: uma ponta da linha de portas só conta se tiver um caminho a menos disto
 
 /* Indicações de viragem ao longo do percurso (em metros, coordenadas locais) */
@@ -1936,7 +1937,7 @@ function calcularNav() {
   desenharRota();
   if (nav.modo === 'resumo') {
     const tot = r.entrada + nav.total + r.saida;
-    $('navResto').textContent = `${fmtDist(tot)} · ~${fmtMin(tot / 1000 / 25)} de carro · ~${fmtMin(tot / 1000 / 4.5)} a pé`;
+    $('navResto').textContent = `${fmtDist(tot)} · ~${fmtMin(tot / 1000 / VEL_CARRO)} de carro · ~${fmtMin(tot / 1000 / VEL_PE)} a pé`;
     verPercurso();
   } else navAtualizar();
 }
@@ -1948,11 +1949,11 @@ function escolherAlt(k) {
   nav.total = nav.ind.cum[nav.ind.cum.length - 1];
   desenharAlts(); desenharRota();
   const tot = r.entrada + nav.total + r.saida;
-  $('navResto').textContent = `${fmtDist(tot)} · ~${fmtMin(tot / 1000 / 25)} de carro · ~${fmtMin(tot / 1000 / 4.5)} a pé`;
+  $('navResto').textContent = `${fmtDist(tot)} · ~${fmtMin(tot / 1000 / VEL_CARRO)} de carro · ~${fmtMin(tot / 1000 / VEL_PE)} a pé`;
   const box = $('navAlt'), n = nav.alts.length;
   box.classList.toggle('on', n > 1);
   const melhor = nav.alts[0].comp;
-  box.innerHTML = n > 1 ? nav.alts.map((a, j) => `<button type="button" data-k="${j}" class="${j === k ? 'sel' : ''}"><i style="background:${j === k ? '#1a73e8' : '#9aa0a6'}"></i><span>${a.etq && new Set(nav.alts.map(x => x.etq)).size > 1 ? `<b>${esc(a.etq)}</b><br>` : ''}<b>${fmtDist(a.comp)}</b> · 🚙 ${fmtMin(a.comp / 1000 / 25)} · 🚶 ${fmtMin(a.comp / 1000 / 4.5)}</span><small>${j === 0 ? 'mais curto' : '+' + fmtDist(a.comp - melhor)}</small></button>`).join('') : '';
+  box.innerHTML = n > 1 ? nav.alts.map((a, j) => `<button type="button" data-k="${j}" class="${j === k ? 'sel' : ''}"><i style="background:${j === k ? '#1a73e8' : '#9aa0a6'}"></i><span>${a.etq && new Set(nav.alts.map(x => x.etq)).size > 1 ? `<b>${esc(a.etq)}</b><br>` : ''}<b>${fmtDist(a.comp)}</b> · 🚙 ${fmtMin(a.comp / 1000 / VEL_CARRO)} · 🚶 ${fmtMin(a.comp / 1000 / VEL_PE)}</span><small>${j === 0 ? 'mais curto' : '+' + fmtDist(a.comp - melhor)}</small></button>`).join('') : '';
 }
 function desenharAlts() {
   if (nav.altCam) nav.camada.removeLayer(nav.altCam);
@@ -1969,7 +1970,7 @@ function desenharAlts() {
     let m = lls[Math.floor(lls.length / 2)];
     const so = a.nosIds.map((id, i) => i).filter(i => i > 0 && a.nosIds[i] >= 0 && a.nosIds[i - 1] >= 0 && !nav.alts.some((b, q) => q !== j && b.ar.has(a.nosIds[i - 1] < a.nosIds[i] ? a.nosIds[i - 1] + ',' + a.nosIds[i] : a.nosIds[i] + ',' + a.nosIds[i - 1])));
     if (so.length) m = lls[so[Math.floor(so.length / 2)]];
-    L.marker(m, {icon: L.divIcon({className: '', html: `<span class="altEtq${j === nav.altSel ? ' sel' : ''}">${a.etq && new Set(nav.alts.map(x => x.etq)).size > 1 ? esc(a.etq.replace('Ponta ', '')) + ' · ' : ''}${fmtMin(a.comp / 1000 / 25)}</span>`, iconSize: [0, 0]}), zIndexOffset: j === nav.altSel ? 2000 : 1000})
+    L.marker(m, {icon: L.divIcon({className: '', html: `<span class="altEtq${j === nav.altSel ? ' sel' : ''}">${a.etq && new Set(nav.alts.map(x => x.etq)).size > 1 ? esc(a.etq.replace('Ponta ', '')) + ' · ' : ''}${fmtMin(a.comp / 1000 / VEL_CARRO)}</span>`, iconSize: [0, 0]}), zIndexOffset: j === nav.altSel ? 2000 : 1000})
       .on('click', ev => { L.DomEvent.stop(ev); escolherAlt(j); }).addTo(nav.altCam);
   });
 }
@@ -2014,7 +2015,7 @@ function navAtualizar() {
   if (!nav.rota) { calcularNav(); return; }
   const R = nav.R, r = nav.rota, P = r.pts, cum = nav.ind.cum;
   const mostrar = (txt, sub) => { $('navSeta').textContent = SETAS(txt); $('navTxt').innerHTML = `${esc(txt)}<small>${esc(sub)}</small>`; };
-  const resumo = resto => { $('navNome').textContent = nav.nome || 'Destino'; const chega = new Date(Date.now() + resto / 1000 / 25 * 3600000); $('navResto').textContent = `Faltam ${fmtDist(resto)} · ~${fmtMin(resto / 1000 / 25)} de carro (chegada ${chega.toTimeString().slice(0, 5)}) · ~${fmtMin(resto / 1000 / 4.5)} a pé`; };
+  const resumo = resto => { $('navNome').textContent = nav.nome || 'Destino'; const chega = new Date(Date.now() + resto / 1000 / VEL_CARRO * 3600000); $('navResto').textContent = `Faltam ${fmtDist(resto)} · ~${fmtMin(resto / 1000 / VEL_CARRO)} de carro (chegada ${chega.toTimeString().slice(0, 5)}) · ~${fmtMin(resto / 1000 / VEL_PE)} a pé`; };
   if (!pos) { const p1 = nav.ind.lst[0]; mostrar(p1.txt, 'a ' + fmtDist(p1.d + r.entrada) + ' do início'); resumo(r.entrada + nav.total + r.saida); return; }
   const [x, y] = R.xy(pos.lng, pos.lat);
   let best = {d: Infinity, s: 0, i: 1, px: x, py: y};
