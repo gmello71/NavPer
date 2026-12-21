@@ -291,7 +291,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (d)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (e)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -611,13 +611,24 @@ function desenhar(c) {
       // em modo de tocar/desenhar no mapa, um toque numa área preenchida conta como toque no mapa
       l.on('click', ev => { if (tocarPonto || (rec && rec.modo === 'mapa')) { map.closePopup(); map.fire('click', {latlng: ev.latlng}); } });
       const p = f.properties || {}, modo = modoRotulo(c, e, x);
-      const txt = modo === 'camada' ? (c.meta.nome || nomeBonito(c.info)) : modo === 'elemento' ? p[e.rotulo || 'nome'] : null;
+      const txt = modo === 'camada' ? (c.meta.nome || nomeBonito(c.info)) : modo === 'elemento' ? p[campoRotulo(c, e, x)] : null;
       if (txt != null && txt !== '') l.bindTooltip(esc(txt), {permanent: true, direction: 'center', className: 'rot'});
     }
   });
   if (c.visivel) c.grupo.addTo(map);
   empilhar();
   legenda();
+}
+/* campo que aparece como nome de cada elemento no mapa (ex.: nos comedouros, o número) */
+function camposRotulo(c) {
+  const ks = []; (c.fc ? c.fc.features : []).forEach(f => Object.keys(f.properties || {}).forEach(k => { if (!ks.includes(k) && !ESCONDER.test(k) && !/^(criado|editado|editado_por_nome|criado_por_nome|metodo|precisao|inicio|nota|outros_nomes)$/.test(k)) ks.push(k); }));
+  return ks;
+}
+function campoRotulo(c, e, x) {
+  if (x.campo) return x.campo;
+  if (typeof e.rotulo === 'string' && !['camada', 'elemento', 'nada'].includes(e.rotulo)) return e.rotulo;
+  const ks = camposRotulo(c);
+  return ks.includes('nome') ? 'nome' : ks.find(k => /^(nome|name|id|n[uú]mero|numero|n)$/i.test(k)) || ks[0] || 'nome';
 }
 function modoRotulo(c, e, x) { // 'nada' | 'camada' | 'elemento'
   if (x.rotulo === false || x.rotulo === 'nada') return 'nada';
@@ -1145,7 +1156,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (d)';
+const VERSAO_APP = '21 dez 2026 (e)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1366,18 +1377,21 @@ function controlosEstilo(c) {
     h += `<div id="es_opbox" style="display:${encher ? 'block' : 'none'}">` + sl('es_op', 'Opacidade do preenchimento', 0, 100, 5, pct(x.opac ?? (e.encher != null ? e.encher : .25)), ' %') + '</div>';
   }
   const rot = modoRotulo(c, e, x);
-  h += `<label for="es_rot">Nome no mapa</label><select id="es_rot">${[['nada', 'Não mostrar'], ['camada', 'Nome da camada'], ['elemento', 'Nome de cada elemento']].map(([v, t]) => `<option value="${v}" ${rot === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  h += `<label for="es_rot">Nome no mapa</label><select id="es_rot">${[['nada', 'Não mostrar'], ['camada', 'Nome da camada'], ['elemento', 'Um campo de cada elemento']].map(([v, t]) => `<option value="${v}" ${rot === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  const ks = camposRotulo(c), cr = campoRotulo(c, e, x); if (!ks.includes(cr)) ks.unshift(cr);
+  h += `<div id="es_campobox" style="display:${rot === 'elemento' ? 'block' : 'none'}"><label for="es_campo">Campo a mostrar</label><select id="es_campo">${ks.map(k => `<option value="${esc(k)}" ${k === cr ? 'selected' : ''}>${esc(ROT[k] || k.replace(/_/g, ' '))}</option>`).join('')}</select></div>`;
   return h + `<p class="msg" style="margin-top:4px">${quem}</p>`;
 }
 function ligarEstilo(c) {
-  const ids = ['es_tam', 'es_op', 'es_peso', 'es_opl', 'es_enc', 'es_rot'];
+  const ids = ['es_tam', 'es_op', 'es_peso', 'es_opl', 'es_enc', 'es_rot', 'es_campo'];
   const ler = () => {
     const o = {};
     if ($('es_tam')) o.tamanho = +$('es_tam').value / 100;
     if ($('es_op')) o.opac = +$('es_op').value / 100;
     if ($('es_peso')) o.peso = +$('es_peso').value;
     if ($('es_opl')) o.opacLinha = +$('es_opl').value / 100;
-    if ($('es_rot')) o.rotulo = $('es_rot').value;
+    if ($('es_rot')) { o.rotulo = $('es_rot').value; if ($('es_campobox')) $('es_campobox').style.display = o.rotulo === 'elemento' ? 'block' : 'none'; }
+    if ($('es_campo') && o.rotulo === 'elemento') o.campo = $('es_campo').value;
     if ($('es_enc')) { o.encher = $('es_enc').checked; $('es_opbox').style.display = o.encher ? 'block' : 'none'; }
     ids.forEach(id => { const v = $(id + '_v'); if (v && $(id) && $(id).type === 'range') v.textContent = $(id).value + (id === 'es_peso' ? ' px' : ' %'); });
     return o;
