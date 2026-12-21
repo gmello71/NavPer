@@ -310,7 +310,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (k)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (l)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -961,6 +961,12 @@ function aplicarFilaLocal(c) { // mostra o que ainda não foi enviado
   });
 }
 
+/* visitantes: camadas públicas que ainda não tinham visto passam para o mapa (uma vez) */
+function novasPublicas() {
+  const vistos = ls.get('np_vistos', []), novas = [];
+  catalogo.forEach(i => { if (publicaV(i) && !vistos.includes(i.id)) { vistos.push(i.id); if (!noMapa.includes(i.id)) { noMapa.push(i.id); novas.push(i.id); } } });
+  ls.set('np_vistos', vistos); ls.set('np_mapa', noMapa); return novas;
+}
 function trocarPorCopias(l) { // camada do ArcGIS que passou a ter cópia editável: usa a cópia
   return (l || []).map(id => catalogo.some(i => i.id === id) ? id : ((catalogo.find(i => i.meta && i.meta.origem_id === id) || {}).id || id)).filter((x, k, a) => a.indexOf(x) === k);
 }
@@ -980,9 +986,7 @@ async function carregar(rapido) {
   Object.values(carregadas).forEach(c => c.grupo && map.removeLayer(c.grupo));
   Object.keys(carregadas).forEach(k => delete carregadas[k]);
   if (!noMapa) { if (catalogo.length) { noMapa = catalogo.filter(i => VISITA ? (i.papel === 'limite' || /^(caminhos|pontos de interesse)$/i.test(nomeCam(i))) : (i.papel === 'limite' || i.editavel || /^(caminhos|portas)/i.test(i.nome))).map(i => i.id); ls.set('np_mapa', noMapa); } else noMapa = []; }
-  if (VISITA) { const vistos = ls.get('np_vistos', []); let mud = false;
-    catalogo.forEach(i => { if (publicaV(i) && !vistos.includes(i.id)) { vistos.push(i.id); mud = true; if (!noMapa.includes(i.id)) noMapa.push(i.id); } });
-    if (mud) { ls.set('np_vistos', vistos); ls.set('np_mapa', noMapa); } }
+  if (VISITA) novasPublicas();
   noMapa = trocarPorCopias(noMapa); ls.set('np_mapa', noMapa);
   noMapa = noMapa.filter(id => catalogo.some(i => i.id === id));
   listaCamadas();
@@ -1188,7 +1192,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (k)';
+const VERSAO_APP = '21 dez 2026 (l)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1204,7 +1208,7 @@ async function atualizarAgora() {
 $('bAtualizar').onclick = atualizarAgora;
 let ultimaVersao = 0;
 async function atualizar(forcar) {
-  if (aAtualizar || aEnviar || !navigator.onLine || !ls.get('np_chave', '')) return;
+  if (aAtualizar || aEnviar || !navigator.onLine || !ls.get(VISITA ? 'np_sessao' : 'np_chave', '')) return;
   if (!forcar && (document.visibilityState !== 'visible' || emEdicao || (dlg && dlg.open))) return;
   aAtualizar = true;
   try {
@@ -1221,12 +1225,13 @@ async function atualizar(forcar) {
       const c = carregadas[id]; if (c && c.grupo) map.removeLayer(c.grupo);
       delete carregadas[id]; noMapa = noMapa.filter(x => x !== id); ls.set('np_mapa', noMapa);
       if (ls.get('np_ativa', null) === id) { ls.set('np_ativa', null); barra(); }
-      toast(`A camada "${c ? c.meta.nome : 'sem nome'}" foi apagada por outra pessoa.`);
+      if (!VISITA) toast(`A camada "${c ? c.meta.nome : 'sem nome'}" foi apagada por outra pessoa.`);
     });
+    if (VISITA) for (const id of novasPublicas()) { try { await porNoMapa(id); } catch (e) {} }
     // camadas alteradas por outros: ler de novo
     for (const id of noMapa) {
       const c = carregadas[id], i = catalogo.find(x => x.id === id); if (!c || !i) continue;
-      if (i.editavel && c.info.mod && i.mod !== c.info.mod && !fila.some(x => x.id === id && x.env)) {
+      if ((i.editavel || VISITA) && c.info.mod && i.mod !== c.info.mod && !fila.some(x => x.id === id && x.env)) {
         const vis = c.visivel; if (c.grupo) map.removeLayer(c.grupo); delete carregadas[id];
         try { const n = await carregarCamada(i); n.visivel = vis; desenhar(n); } catch (e) { carregadas[id] = c; if (c.grupo && vis) c.grupo.addTo(map); }
       } else c.info = Object.assign(c.info, {mod: i.mod});
