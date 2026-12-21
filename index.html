@@ -311,7 +311,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (r)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (s)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -620,7 +620,9 @@ function desenhar(c) {
   const e = estiloDe(c), ed = c.info.editavel, x = estiloExtra(c);
   const op = v => v == null ? null : Math.max(0, Math.min(1, +v));
   const mult = x.tamanho ? +x.tamanho : 1; // multiplicador do tamanho dos pontos
-  c.grupo = L.geoJSON(c.fc, {
+  // um ponto pode ter uma "forma" (área ou linha) em properties.forma: desenha-se por baixo; navega-se até ao ponto
+  const fcV = {type: 'FeatureCollection', features: [].concat(...c.fc.features.map(f => f && f.geometry && f.geometry.type === 'Point' && f.properties && f.properties.forma && f.properties.forma.type ? [{type: 'Feature', properties: f.properties, geometry: f.properties.forma, _de: f}, f] : [f]))};
+  c.grupo = L.geoJSON(fcV, {
     style: f => {
       const p = f.properties || {}, corP = e.corPol ? e.corPol(p) : e.cor;
       if (f.geometry && /Line/.test(f.geometry.type)) return {color: e.cor, weight: x.peso != null ? +x.peso : 4, opacity: op(x.opacLinha) ?? .95, dashArray: e.traco || null};
@@ -634,11 +636,11 @@ function desenhar(c) {
       return L.circleMarker(ll, {renderer: canvas, radius: (e.raio ? e.raio(p) : 5) * mult, color: '#000', weight: 1, opacity: op(x.opac) ?? 1, fillColor: e.corPonto ? e.corPonto(p) : e.cor, fillOpacity: op(x.opac) ?? .9});
     },
     onEachFeature: (f, l) => {
-      l._cam = c; l._ft = f;
-      l.bindPopup(() => popupHtml(c, f), {maxWidth: 300});
+      l._cam = c; l._ft = f._de || f; if (f._de) l._forma = true;
+      l.bindPopup(() => popupHtml(c, f._de || f, !!f._de), {maxWidth: 300});
       // em modo de tocar/desenhar no mapa, um toque numa área preenchida conta como toque no mapa
       l.on('click', ev => { if (tocarPonto || (rec && rec.modo === 'mapa')) { map.closePopup(); map.fire('click', {latlng: ev.latlng}); } });
-      const p = f.properties || {}, modo = modoRotulo(c, e, x);
+      const p = f.properties || {}, modo = f._de ? 'nada' : modoRotulo(c, e, x);
       const txt = modo === 'camada' ? (c.meta.nome || nomeBonito(c.info)) : modo === 'elemento' ? p[campoRotulo(c, e, x)] : null;
       if (txt != null && txt !== '') { const pt = /Point/.test(f.geometry.type); l.bindTooltip(esc(txt), {permanent: true, direction: pt ? 'right' : 'center', offset: pt ? [6, 0] : [0, 0], className: 'rot'}); }
     }
@@ -649,7 +651,7 @@ function desenhar(c) {
 }
 /* campo que aparece como nome de cada elemento no mapa (ex.: nos comedouros, o número) */
 function camposRotulo(c) {
-  const ks = []; (c.fc ? c.fc.features : []).forEach(f => Object.keys(f.properties || {}).forEach(k => { if (!ks.includes(k) && !ESCONDER.test(k) && !/^(criado|editado|editado_por_nome|criado_por_nome|metodo|precisao|inicio|nota|outros_nomes)$/.test(k)) ks.push(k); }));
+  const ks = []; (c.fc ? c.fc.features : []).forEach(f => Object.keys(f.properties || {}).forEach(k => { if (!ks.includes(k) && !ESCONDER.test(k) && !/^(criado|editado|editado_por_nome|criado_por_nome|metodo|precisao|inicio|nota|outros_nomes|forma)$/.test(k)) ks.push(k); }));
   return ks;
 }
 function campoRotulo(c, e, x) {
@@ -671,16 +673,17 @@ function empilhar() { // a ordem da lista "No mapa" (de cima para baixo) é a or
     c.grupo.eachLayer(l => { if (l.setZIndexOffset) l.setZIndexOffset(k * 1000); else if (l.bringToFront && l._map) l.bringToFront(); });
   });
 }
-const ESCONDER = /^(_id|GlobalID.*|OBJECTID.*|esri.*|Shape__.*|Ficheiro_Origem|ficheiro_origem|Creator|Editor|CreationDate|EditDate|longitude|latitude|Longitude|Latitude|centro_lon|centro_lat|criado_por|editado_por|recebido|editado_recebido|pontos_precisao|pontos_tempo)$/;
+const ESCONDER = /^(forma|_id|GlobalID.*|OBJECTID.*|esri.*|Shape__.*|Ficheiro_Origem|ficheiro_origem|Creator|Editor|CreationDate|EditDate|longitude|latitude|Longitude|Latitude|centro_lon|centro_lat|criado_por|editado_por|recebido|editado_recebido|pontos_precisao|pontos_tempo)$/;
 const ROT = {nome:'Nome', descricao:'Descrição', outros_nomes:'Outros nomes', nota:'Nota', criado:'Criado em', editado:'Alterado em', criado_por_nome:'Criado por', editado_por_nome:'Alterado por', metodo:'Método', precisao:'Precisão média', inicio:'Início'};
-function popupHtml(c, f) {
-  const p = f.properties || {};
+function popupHtml(c, f, daForma) {
+  const p = f.properties || {}, temForma = f.geometry.type === 'Point' && p.forma && p.forma.type;
   const tit = p.nome || p.Nome || p.Collarum || (p.Comedouro != null ? 'Comedouro ' + p.Comedouro : '') || p.ID || nomeBonito(c.info);
   const linhas = Object.keys(p).filter(k => !ESCONDER.test(k) && k !== 'nome' && p[k] !== null && p[k] !== '' && p[k] !== false).map(k => `<tr><td>${esc(ROT[k] || k.replace(/_/g, ' '))}</td><td>${esc(p[k])}</td></tr>`).join('');
-  const med = medidas(f.geometry);
-  return `<h4>${esc(tit)}</h4><table>${med ? `<tr><td>${f.geometry.type.includes('Polygon') ? 'Área' : 'Comprimento'}</td><td><b>${med}</b></td></tr>` : ''}<tr><td>Camada</td><td>${esc(nomeBonito(c.info))}</td></tr>${linhas}</table>` +
+  const gm = temForma ? p.forma : f.geometry, med = medidas(gm);
+  return `<h4>${esc(tit)}</h4><table>${med ? `<tr><td>${gm.type.includes('Polygon') ? 'Área' : 'Comprimento'}</td><td><b>${med}</b></td></tr>` : ''}<tr><td>Camada</td><td>${esc(nomeBonito(c.info))}</td></tr>${linhas}</table>` +
     `<div class="pb pb2"><button data-a="ir">🧭 Ir para aqui</button><button data-a="origem">📍 Partir daqui</button></div><div class="pb pb2"><button data-a="estilo">Cor e estilo da camada</button></div>` +
-    (c.info.editavel && pode.elemento(c, f) ? `<div class="pb"><button data-a="edit">Editar dados</button><button data-a="forma">Mudar forma</button><button data-a="del" class="dan">Apagar</button></div>` : '');
+    (c.info.editavel && pode.elemento(c, f) ? `<div class="pb"><button data-a="edit">Editar dados</button><button data-a="${daForma ? 'formaedit' : 'forma'}">${daForma ? 'Mudar a área' : 'Mudar forma'}</button><button data-a="del" class="dan">Apagar</button></div>` +
+      (f.geometry.type === 'Point' ? `<div class="pb pb2"><button data-a="formanova">${temForma ? 'Desenhar outra área' : 'Desenhar a área ou linha deste sítio'}</button>${temForma ? '<button data-a="formatirar">Tirar a área</button>' : ''}</div>` : '') : '');
 }
 map.on('popupclose', () => document.body.classList.remove('pop'));
 map.on('popupopen', e => {
@@ -697,6 +700,9 @@ map.on('popupopen', e => {
     if (a === 'estilo') configCamada(l._cam);
     if (a === 'edit') editarDados(l._cam, l._ft);
     if (a === 'forma') editarForma(l._cam, l._ft, l);
+    if (a === 'formaedit') editarForma(l._cam, l._ft, l, true);
+    if (a === 'formanova') desenharFormaDe(l._cam, l._ft);
+    if (a === 'formatirar') confirmar('Tirar a área deste sítio? O ponto fica.', 'Tirar', () => { delete l._ft.properties.forma; l._ft.properties.editado = agora(); enfileirar(l._cam, {up: [l._ft]}); desenhar(l._cam); });
     if (a === 'del') confirmar(`Apagar "${l._ft.properties.nome || 'elemento'}" da camada ${nomeBonito(l._cam.info)}?`, 'Apagar', () => apagarFt(l._cam, l._ft));
   };
 });
@@ -1220,7 +1226,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (r)';
+const VERSAO_APP = '21 dez 2026 (s)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1526,19 +1532,20 @@ async function apagarCamada(c) {
 
 /* ---------- Mudar forma (desenho) ---------- */
 let emEdicao = null;
-function editarForma(c, f, l) {
+function editarForma(c, f, l, area) {
   if (!c.visivel) { c.visivel = true; c.grupo.addTo(map); }
-  emEdicao = {c, f, l, antes: JSON.stringify(f.geometry)};
-  if (l.pm) l.pm.enable({allowSelfIntersection: true, draggable: tipoDe(f.geometry) === 'ponto'});
-  if (tipoDe(f.geometry) === 'ponto') { l.dragging && l.dragging.enable(); $('editTxt').textContent = 'Arraste o ponto para o sítio certo.'; }
+  emEdicao = {c, f, l, area: !!area, antes: JSON.stringify(area ? f.properties.forma : f.geometry)};
+  if (l.pm) l.pm.enable({allowSelfIntersection: true, draggable: !area && tipoDe(f.geometry) === 'ponto'});
+  if (!area && tipoDe(f.geometry) === 'ponto') { l.dragging && l.dragging.enable(); $('editTxt').textContent = 'Arraste o ponto para o sítio certo.'; }
   else $('editTxt').textContent = 'Arraste os vértices. Toque no meio de um lado para acrescentar um vértice; toque num vértice com o dedo parado para o tirar.';
   $('editbar').style.display = 'block';
 }
 function fimEdicao(gravar) {
   if (!emEdicao) return;
   const {c, f, l} = emEdicao;
-  if (gravar) { f.geometry = l.toGeoJSON().geometry; f.properties.editado = agora(); if (EU) f.properties.editado_por_nome = EU.nome; enfileirar(c, {up: [f]}); }
-  else f.geometry = JSON.parse(emEdicao.antes);
+  const area = emEdicao.area;
+  if (gravar) { if (area) f.properties.forma = l.toGeoJSON().geometry; else f.geometry = l.toGeoJSON().geometry; f.properties.editado = agora(); if (EU) f.properties.editado_por_nome = EU.nome; enfileirar(c, {up: [f]}); }
+  else if (area) f.properties.forma = JSON.parse(emEdicao.antes); else f.geometry = JSON.parse(emEdicao.antes);
   l.pm && l.pm.disable(); l.dragging && l.dragging.disable();
   emEdicao = null; $('editbar').style.display = 'none'; desenhar(c);
 }
@@ -1552,11 +1559,19 @@ function menuDesenhar() {
     <div class="dlgb"><button value="cancel">Cancelar</button></div>`,
     v => { $('bDesenhar').classList.add('on'); map.pm.enableDraw(v, {continueDrawing: false}); });
 }
+let formaPara = null; // {c, f}: a área que se está a desenhar pertence a este ponto
+function desenharFormaDe(c, f) {
+  abrirDlg(`<h2>Área ou linha de "${esc(f.properties.nome || 'sítio')}"</h2><p class="msg">O ponto fica onde está: é para lá que a navegação leva. A área ou a linha só mostra no mapa a forma do sítio. Toque no mapa para pôr cada vértice; toque no primeiro (área) ou no último (linha) para terminar.</p>
+    <div class="dlgb"><button value="Polygon" class="pri">Área</button><button value="Line">Linha</button></div>
+    <div class="dlgb"><button value="cancel">Cancelar</button></div>`,
+    v => { formaPara = {c, f}; if (!c.visivel) { c.visivel = true; c.grupo.addTo(map); } map.pm.enableDraw(v, {continueDrawing: false}); toast('Desenhe a forma no mapa.'); });
+}
 map.on('pm:create', e => {
   const geom = e.layer.toGeoJSON().geometry; map.removeLayer(e.layer); $('bDesenhar').classList.remove('on'); $('bTocar').classList.remove('on');
+  if (formaPara) { const {c, f} = formaPara; formaPara = null; f.properties.forma = geom; f.properties.editado = agora(); if (EU) f.properties.editado_por_nome = EU.nome; enfileirar(c, {up: [f]}); desenhar(c); toast('Área guardada.'); return; }
   guardarNovo(geom, {metodo: 'desenho'});
 });
-map.on('pm:drawend', () => { $('bDesenhar').classList.remove('on'); $('bTocar').classList.remove('on'); });
+map.on('pm:drawend', () => { $('bDesenhar').classList.remove('on'); $('bTocar').classList.remove('on'); setTimeout(() => { formaPara = null; }, 500); });
 
 /* ---------- GPS ---------- */
 let gpsId = null, pos = null, seguir = false, meMk = null, meCirc = null, wake = null;
@@ -2571,7 +2586,7 @@ async function abrirDescobrir() {
     if (b.dataset.ir != null) { irPara(L.latLng(x.ll[0], x.ll[1]), {alvos: x.alvos, nome: x.nome, pontas: x.pontas}); return; }
     if (VISITA && !baseV(x.info)) { if (tempV && tempV !== x.info.id) tirarTempV(tempV); tempV = x.info.id; }
     if (!noMapa.includes(x.info.id)) porNoMapa(x.info.id);
-    map.setView(x.ll, 17);
+    const fo = x.f && x.f.properties && x.f.properties.forma; if (fo && fo.type) { try { map.fitBounds(L.geoJSON(fo).getBounds().extend(L.latLng(x.ll[0], x.ll[1])), {maxZoom: 18, padding: [40, 40]}); } catch (e) { map.setView(x.ll, 17); } } else map.setView(x.ll, 17);
     const c = carregadas[x.info.id]; if (c && c.grupo) c.grupo.eachLayer(l => { if (x.f && l._ft === x.f) setTimeout(() => l.openPopup(), 300); });
   };
   desenharL();
