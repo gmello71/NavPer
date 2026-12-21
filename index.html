@@ -311,7 +311,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (t)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (u)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -697,7 +697,16 @@ map.on('popupopen', e => {
   const fo = l && l._ft && l._ft.geometry && l._ft.geometry.type === 'Point' && l._ft.properties && l._ft.properties.forma;
   if (fo && fo.type) { const cor = (estiloDe(l._cam) || {}).cor || '#ffd54f';
     formaTemp = L.geoJSON(fo, {interactive: false, style: {color: cor, weight: 3, opacity: .95, fillColor: cor, fillOpacity: .22}}).addTo(map);
-    try { const bb = formaTemp.getBounds(); if (!map.getBounds().contains(bb)) map.fitBounds(bb.extend(e.popup.getLatLng()), {padding: [30, 30], maxZoom: 18}); } catch (er) {} }
+    // o popup fica por cima da área (aponta para o topo dela) e o mapa ajusta-se para a área ficar à vista por baixo do popup
+    try {
+      const c0 = l._ft.geometry.coordinates, pt = L.latLng(c0[1], c0[0]), bb = formaTemp.getBounds(), tudo = L.latLngBounds(bb.getSouthWest(), bb.getNorthEast()).extend(pt);
+      e.popup.options.autoPan = false;
+      e.popup.setLatLng(L.latLng(tudo.getNorth(), tudo.getCenter().lng));
+      const ajustar = () => { if (!formaTemp) return; const h = el.offsetHeight || 250, alt = map.getSize().y;
+        map.fitBounds(tudo, {paddingTopLeft: [24, Math.min(h + 45, alt * 0.72)], paddingBottomRight: [24, 44], maxZoom: 18, animate: false}); };
+      ajustar();
+      el.querySelectorAll('img').forEach(im => { if (!im.complete) im.addEventListener('load', () => setTimeout(ajustar, 30)); });
+    } catch (er) {} }
   if (!l || !l._cam) { el.onclick = ev => { const a = ev.target.dataset && ev.target.dataset.a; if (a === 'ir' || a === 'origem') { map.closePopup(); a === 'ir' ? irPara(ondeLL) : marcarOrigem(ondeLL); } if (a === 'pguardar') { map.closePopup(); novoPessoal(ondeLL); } }; return; }
   el.onclick = ev => {
     const a = ev.target.dataset && ev.target.dataset.a; if (!a) return;
@@ -1234,7 +1243,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (t)';
+const VERSAO_APP = '21 dez 2026 (u)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
