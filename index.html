@@ -96,6 +96,14 @@ body.sem-criar #bNova{display:none!important}
 body.navegar #navB{display:block}
 #navB .nb1 b{display:block;font-size:20px;margin-bottom:2px}
 #navB #navResto{font-size:15px;opacity:.9}
+#navAlt{display:none;margin-top:10px;gap:6px;flex-direction:column}
+body.nav-resumo #navAlt.on{display:flex}
+#navAlt button{flex:none!important;height:auto!important;min-height:40px;display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px!important;font-weight:400!important;border:2px solid transparent}
+#navAlt button.sel{border-color:#1a73e8;background:rgba(26,115,232,.22)!important}
+#navAlt i{width:12px;height:12px;border-radius:50%;flex:none}
+#navAlt span{flex:1;line-height:1.25}#navAlt small{opacity:.75;white-space:nowrap}
+.altEtq{background:#fff;color:#111;border-radius:10px;padding:2px 7px;font:600 12px system-ui,sans-serif;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.4);transform:translate(-50%,-50%);display:inline-block}
+.altEtq.sel{background:#1a73e8;color:#fff}
 #navDe{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;opacity:.95}
 #navDe span{flex:1}
 #navB .nb2{display:flex;gap:8px;margin-top:12px}
@@ -222,6 +230,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
 </div>
 <div id="nav"><div class="l1"><div class="seta" id="navSeta">⬆</div><div class="txt" id="navTxt">—</div></div></div>
 <div id="navB"><div class="nb1"><b id="navNome">—</b><span id="navResto">—</span></div>
+  <div id="navAlt"></div>
   <div id="navDe" style="display:none"><span>📍 A partir do ponto escolhido</span><button id="bNavAqui">Partir de onde estou</button></div>
   <div class="nb2"><button id="bNavIr" class="pri">▶ Começar</button><button id="bNavVer">Ver percurso</button><button id="bNavCentrar">◎ Centrar</button><button id="bNavRodar" aria-label="Rodar o mapa">🧭 Rodar</button><button id="bNavVoz" aria-label="Indicações por voz">🔊 Voz</button><button id="bNavFim">✕ Sair</button></div></div>
 <div id="gpsinfo"></div>
@@ -281,12 +290,14 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 20 dez 2026 (d)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (c)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
       <input id="procura" type="search" placeholder="Procurar camada (ex.: julho 2025)" autocomplete="off">
       <div id="biblio"></div>
+      <div id="driveBox" style="display:none;margin-top:14px"><button id="bDrive" type="button" style="width:100%">🔎 Procurar camadas na Drive…</button>
+        <p class="msg" style="margin-top:6px">Para importar uma camada GeoJSON de qualquer pasta da sua Drive.</p></div>
       <p class="msg">A biblioteca mostra as camadas das pastas de dados da Drive (só de leitura). As camadas criadas na app ficam em "As minhas camadas" e podem ser editadas.</p>
     </div>
   </div>
@@ -621,7 +632,7 @@ function empilhar() { // a ordem da lista "No mapa" (de cima para baixo) é a or
   });
 }
 const ESCONDER = /^(_id|GlobalID.*|OBJECTID.*|esri.*|Shape__.*|Ficheiro_Origem|ficheiro_origem|Creator|Editor|CreationDate|EditDate|longitude|latitude|Longitude|Latitude|centro_lon|centro_lat|criado_por|editado_por|recebido|editado_recebido)$/;
-const ROT = {nome:'Nome', nota:'Nota', criado:'Criado em', editado:'Alterado em', criado_por_nome:'Criado por', editado_por_nome:'Alterado por', metodo:'Método', precisao:'Precisão média', inicio:'Início'};
+const ROT = {nome:'Nome', outros_nomes:'Outros nomes', nota:'Nota', criado:'Criado em', editado:'Alterado em', criado_por_nome:'Criado por', editado_por_nome:'Alterado por', metodo:'Método', precisao:'Precisão média', inicio:'Início'};
 function popupHtml(c, f) {
   const p = f.properties || {};
   const tit = p.nome || p.Nome || p.Collarum || (p.Comedouro != null ? 'Comedouro ' + p.Comedouro : '') || p.ID || nomeBonito(c.info);
@@ -641,7 +652,7 @@ map.on('popupopen', e => {
     const a = ev.target.dataset && ev.target.dataset.a; if (!a) return;
     map.closePopup();
     const sitio = l._ft && l._ft.geometry.type === 'Point' ? L.latLng(l._ft.geometry.coordinates[1], l._ft.geometry.coordinates[0]) : ondeLL;
-    if (a === 'ir') irPara(sitio);
+    if (a === 'ir') { const pl = /^portas/i.test(nomeCam(l._cam.info)) ? pontasLinha(l._ft.geometry) : null; irPara(sitio, pl ? {nome: nomeCam(l._cam.info).replace(/^portas\s*/i, '') || nomeCam(l._cam.info), pontas: pl} : undefined); }
     if (a === 'origem') marcarOrigem(sitio);
     if (a === 'estilo') configCamada(l._cam);
     if (a === 'edit') editarDados(l._cam, l._ft);
@@ -768,6 +779,7 @@ function itemMapa(i) {
 }
 function listaCamadas() {
   atualizarConta();
+  $('driveBox').style.display = EU && EU.perfil === 'total' ? '' : 'none';
   const ids = noMapa.filter(id => catalogo.some(i => i.id === id));
   $('lista').innerHTML = ids.length ? ids.slice().reverse().map(id => itemMapa(catalogo.find(i => i.id === id))).join('') : '<p class="msg">Nenhuma camada no mapa.</p>';
   const f = filtro.trim().toLowerCase();
@@ -795,6 +807,7 @@ $('biblio').addEventListener('click', e => {
   noMapa.includes(b.dataset.id) ? tirarDoMapa(b.dataset.id) : porNoMapa(b.dataset.id);
 });
 $('procura').addEventListener('input', e => { filtro = e.target.value; listaCamadas(); });
+$('bDrive').addEventListener('click', procurarDrive);
 $('lista').addEventListener('click', e => {
   const row = e.target.closest('.cam'), b = e.target.closest('button'); if (!row || !b) return;
   const id = row.dataset.id, c = carregadas[id];
@@ -1121,7 +1134,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '20 dez 2026 (d)';
+const VERSAO_APP = '21 dez 2026 (c)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1200,12 +1213,13 @@ function guardarNovo(geom, extra) {
   const at = camAtiva();
   if (at && at.meta.tipo === tipo) {
     const med = medidas(geom);
-    abrirDlg(`<h2>Gravar em ${esc(at.meta.nome)}${med ? ' · ' + med : ''}</h2>${campo('nome', 'Nome (opcional)', '')}
+    abrirDlg(`<h2>Gravar em ${esc(at.meta.nome)}${med ? ' · ' + med : ''}</h2>${campo('nome', 'Nome (opcional)', '')}<label for="f_outros">Outros nomes <small style="color:var(--mut)">(separados por vírgulas; aparecem no "Ir para…")</small></label><input id="f_outros" name="outros" type="text" value="${esc('')}" autocomplete="off">
       ${inputsCampos(camposDe(at))}
       <label for="f_nota">Nota</label><textarea id="f_nota" name="nota"></textarea>
       <div class="dlgb"><button value="cancel">Descartar</button><button value="ok" class="pri">Gravar</button></div>`,
       (v, fd) => {
         const props = Object.assign({_id: uid(), nome: String(fd.get('nome') || '').trim(), nota: String(fd.get('nota') || '').trim(), criado: agora(), criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}, extra || {});
+        if (juntarOutros(fd.get('outros'))) props.outros_nomes = juntarOutros(fd.get('outros'));
         lerCampos(camposDe(at), fd, props);
         juntarA(at.id, {type: 'Feature', properties: props, geometry: geom});
       },
@@ -1222,7 +1236,7 @@ function guardarNovo(geom, extra) {
     <label for="f_cam">Camada</label>
     <select id="f_cam" name="cam">${opc.map(i => `<option value="${esc(i.id)}" ${pre && i.id === pre.id ? 'selected' : ''}>${esc(nomeBonito(i))}</option>`).join('')}${pode.criar() ? `<option value="__nova" ${pre ? '' : 'selected'}>＋ Nova camada…</option>` : ''}</select>
     <div id="novaBox" style="display:${pre ? 'none' : 'block'}">${campo('novaNome', 'Nome da camada nova', '')}<p class="erro" id="novaErr"></p><label for="f_novaCor">Cor</label><input id="f_novaCor" name="novaCor" type="color" value="#ffb000"></div>
-    ${campo('nome', 'Nome', '')}
+    ${campo('nome', 'Nome', '')}<label for="f_outros">Outros nomes <small style="color:var(--mut)">(separados por vírgulas; aparecem no "Ir para…")</small></label><input id="f_outros" name="outros" type="text" value="${esc('')}" autocomplete="off">
     <div id="cpBox">${inputsCampos(camposDe(pre && (carregadas[pre.id] || {meta: pre.meta})))}</div>
     <label for="f_nota">Nota</label><textarea id="f_nota" name="nota"></textarea>
     <div class="dlgb"><button value="cancel">Descartar</button><button value="ok" class="pri">Gravar</button></div>`,
@@ -1235,6 +1249,7 @@ function guardarNovo(geom, extra) {
         alvo = novaCamada(nome, tipo, fd.get('novaCor')).id;
       } else alvo = fd.get('cam');
       const props = Object.assign({_id: uid(), nome: String(fd.get('nome') || '').trim(), nota: String(fd.get('nota') || '').trim(), criado: agora(), criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}, extra || {});
+        if (juntarOutros(fd.get('outros'))) props.outros_nomes = juntarOutros(fd.get('outros'));
       if (fd.get('cam') !== '__nova') { const ii = catalogo.find(i => i.id === alvo); lerCampos(camposDe(carregadas[alvo] || {meta: ii && ii.meta}), fd, props); }
       const f = {type:'Feature', properties: props, geometry: geom};
       ultimaCam[tipo] = alvo; ls.set('np_ultima', ultimaCam);
@@ -1270,11 +1285,14 @@ function novaCamada(nome, tipo, cor, campos, categoria) {
   enfileirar(c, {meta: true});
   return c;
 }
+/* Outros nomes de um local (ex.: Monte Principal = Casa principal): propriedade outros_nomes, separados por vírgulas */
+const outrosNomes = p => String((p && p.outros_nomes) || '').split(/[;,]/).map(x => x.trim()).filter(Boolean);
+const juntarOutros = v => outrosNomes({outros_nomes: v}).filter((x, k, a) => a.findIndex(y => y.toLowerCase() === x.toLowerCase()) === k).join(', ');
 function editarDados(c, f) {
   const p = f.properties;
-  abrirDlg(`<h2>Editar</h2>${campo('nome', 'Nome', p.nome)}${inputsCampos(camposDe(c), p)}<label for="f_nota">Nota</label><textarea id="f_nota" name="nota">${esc(p.nota || '')}</textarea>
+  abrirDlg(`<h2>Editar</h2>${campo('nome', 'Nome', p.nome)}<label for="f_outros">Outros nomes <small style="color:var(--mut)">(separados por vírgulas; aparecem no "Ir para…")</small></label><input id="f_outros" name="outros" type="text" value="${esc(p.outros_nomes || '')}" autocomplete="off">${inputsCampos(camposDe(c), p)}<label for="f_nota">Nota</label><textarea id="f_nota" name="nota">${esc(p.nota || '')}</textarea>
     <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Gravar</button></div>`,
-    (v, fd) => { p.nome = String(fd.get('nome') || '').trim(); p.nota = String(fd.get('nota') || '').trim(); lerCampos(camposDe(c), fd, p); p.editado = agora(); if (EU) p.editado_por_nome = EU.nome; desenhar(c); enfileirar(c, {up: [f]}); });
+    (v, fd) => { p.nome = String(fd.get('nome') || '').trim(); const on = juntarOutros(fd.get('outros')); if (on) p.outros_nomes = on; else delete p.outros_nomes; p.nota = String(fd.get('nota') || '').trim(); lerCampos(camposDe(c), fd, p); p.editado = agora(); if (EU) p.editado_por_nome = EU.nome; desenhar(c); enfileirar(c, {up: [f]}); });
 }
 function apagarFt(c, f) {
   c.fc.features = c.fc.features.filter(x => x !== f); desenhar(c); listaCamadas();
@@ -1363,6 +1381,39 @@ function tornarEditavel(c) {
     if (estilos[c.id]) { delete estilos[c.id]; ls.set('np_estilos', estilos); }
     fecharPainel(); await carregar(); toast(`"${r.nome}" já é editável.`);
   });
+}
+/* Procurar uma camada GeoJSON em qualquer pasta da Drive e importá-la (só Edição total) */
+function procurarDrive() {
+  const mb = b => b >= 1e6 ? (b / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' kB';
+  const dt = t => new Date(t).toLocaleDateString('pt-PT');
+  let res = [];
+  abrirDlg(`<h2>Procurar na Drive</h2><p class="msg">Escreva parte do nome do ficheiro (ex.: Contagem 2025, Sementeiras). Só aparecem ficheiros GeoJSON.</p>
+    <div style="display:flex;gap:6px;align-items:center"><input id="f_dq" name="dq" type="search" placeholder="Nome da camada" autocomplete="off" style="flex:1"><button type="button" id="bDq" class="pri">Procurar</button></div>
+    <div id="dRes" style="margin-top:10px;max-height:50vh;overflow:auto"></div>
+    <div class="dlgb"><button value="cancel">Fechar</button></div>`, () => false);
+  const q = $('f_dq'), out = $('dRes');
+  const correr = async () => {
+    const t = q.value.trim(); if (!t) { out.innerHTML = ''; return; }
+    out.innerHTML = '<p class="msg">A procurar…</p>';
+    try { res = await api('procurarDrive', {q: t}); }
+    catch (e) { out.innerHTML = `<p class="erro">Não consegui procurar. ${esc(e.message || e)}</p>`; return; }
+    out.innerHTML = res.length ? res.map((r, k) => `<button type="button" class="dest" data-k="${k}" ${r.grande ? 'disabled' : ''}><b>${esc(r.nome)}</b><br><small style="color:var(--mut)">${esc(r.pasta)} · ${mb(r.bytes)} · ${dt(r.mod)}${r.grande ? ' · grande demais' : r.naApp ? ' · já está na app' : ''}</small></button>`).join('')
+      : '<p class="msg">Não encontrei nenhum ficheiro GeoJSON com esse nome.</p>';
+  };
+  $('bDq').onclick = correr;
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); correr(); } });
+  out.onclick = e => {
+    const b = e.target.closest('button[data-k]'); if (!b) return;
+    const r = res[+b.dataset.k]; if (!r) return;
+    if (r.naApp) { const id = r.naApp; dlg.close(); if (!noMapa.includes(id)) { noMapa.push(id); ls.set('np_mapa', noMapa); } porNoMapa(id, true); fecharPainel(); return; }
+    confirmar(`Importar "${r.nome}"? Fica em "Importadas", na app, e pode ser editada. O ficheiro original na Drive não muda.`, 'Importar', async () => {
+      let x; try { x = await api('copiarParaEditar', {id: r.id, categoria: 'Importadas', importar: true}); }
+      catch (er) { aviso('Não importei', esc(er.message || er)); return; }
+      await carregar(); noMapa = noMapa.filter(i => i !== x.id); noMapa.push(x.id); ls.set('np_mapa', noMapa);
+      fecharPainel(); await porNoMapa(x.id, true); toast(`"${x.nome}" importada.`);
+    });
+  };
+  setTimeout(() => q.focus(), 50);
 }
 async function apagarCamada(c) {
   if (!String(c.id).startsWith('tmp:')) {
@@ -1663,7 +1714,7 @@ function criarRede(fc, fcLig) {
 
 /* Dijkstra entre um ponto (lat, lng) e um destino: um ponto, ou uma lista de pontos (vai para o que fica mais perto pela rede).
    Entra e sai da rede pelo ponto do caminho mais perto. */
-function percurso(R, de, para) {
+function percurso(R, de, para, pen) { // pen: Map 'a,b' -> fator (para procurar caminhos alternativos)
   const alvos = typeof para[0] === 'number' ? [para] : para;
   const [x0, y0] = R.xy(de[1], de[0]);
   const m0 = R.maisPerto(x0, y0, 3000); if (!m0) return null;
@@ -1693,7 +1744,7 @@ function percurso(R, de, para) {
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
   while (heap.length) {
     const [d, i] = pop(); if (feito.has(i)) continue; feito.add(i); if (i === T) break;
-    viz(i).forEach((w, j) => { const nd = d + w; if (!dist.has(j) || nd < dist.get(j)) { dist.set(j, nd); ant.set(j, i); push(nd, j); } });
+    viz(i).forEach((w, j) => { const f = pen && i >= 0 && j >= 0 ? pen.get(i < j ? i + ',' + j : j + ',' + i) : 0; const nd = d + (f ? w * f : w); if (!dist.has(j) || nd < dist.get(j)) { dist.set(j, nd); ant.set(j, i); push(nd, j); } });
   }
   if (!dist.has(T)) return null;
   const nos = []; for (let i = T; i !== undefined; i = ant.get(i)) nos.unshift(i);
@@ -1703,6 +1754,27 @@ function percurso(R, de, para) {
   const graus = nos.map(i => i < 0 ? 2 : R.adj[i].size);
   return {pts, graus, nosIds: nos, rede: dist.get(T) - m1.d, entrada: m0.d, saida: m1.d, alvo: alvos[k], k, adjDe: i => R.adj[i], ptDe: i => [R.X[i], R.Y[i]]};
 }
+
+/* Até 3 percursos diferentes (como o Waze): depois do melhor, torna mais "caros" os troços já usados e volta a procurar.
+   Só fica um percurso novo se não for muito mais comprido e se for, em boa parte, por outros caminhos. */
+const arestasRota = r => { const m = new Map(); for (let k = 1; k < r.nosIds.length; k++) { const a = r.nosIds[k - 1], b = r.nosIds[k]; if (a < 0 || b < 0) continue; const key = a < b ? a + ',' + b : b + ',' + a; m.set(key, Math.hypot(r.pts[k][0] - r.pts[k - 1][0], r.pts[k][1] - r.pts[k - 1][1])); } return m; };
+const comprRota = r => { let t = r.entrada + r.saida; for (let k = 1; k < r.pts.length; k++) t += Math.hypot(r.pts[k][0] - r.pts[k - 1][0], r.pts[k][1] - r.pts[k - 1][1]); return t; };
+function percursos(R, de, para, max) {
+  const r1 = percurso(R, de, para); if (!r1) return [];
+  r1.comp = comprRota(r1); r1.ar = arestasRota(r1);
+  const lst = [r1], pen = new Map();
+  for (let it = 0; it < 10 && lst.length < (max || 3); it++) {
+    lst[lst.length - 1].ar.forEach((w, k) => pen.set(k, (pen.get(k) || 1) * 1.6));
+    const r = percurso(R, de, para, pen); if (!r) break;
+    r.comp = comprRota(r); r.ar = arestasRota(r);
+    if (r.comp > r1.comp * 1.7 + 300) break; // muito mais comprido: não vale a pena
+    const igual = lst.some(q => { let c = 0; r.ar.forEach((w, k) => { if (q.ar.has(k)) c += w; }); return c > 0.75 * (r.comp - r.entrada - r.saida); });
+    if (!igual) lst.push(r);
+  }
+  return [lst[0]].concat(lst.slice(1).sort((p, q) => p.comp - q.comp));
+}
+const CORES_ALT = ['#1a73e8', '#9aa0a6', '#9aa0a6'];
+const PONTA_MAX = 150; // m: uma ponta da linha de portas só conta se tiver um caminho a menos disto
 
 /* Indicações de viragem ao longo do percurso (em metros, coordenadas locais) */
 function indicacoes(r) {
@@ -1740,7 +1812,7 @@ function marcarOrigem(ll, calado) {
   if (mkOrigem) map.removeLayer(mkOrigem);
   mkOrigem = L.marker(origemFixa, {icon: L.divIcon({className: '', html: '<div style="font-size:26px;transform:translate(-8px,-24px)">📍</div>', iconSize: [10, 10]}), interactive: false}).addTo(map);
   if (calado) return;
-  if (nav) { const d = nav.dest; irPara(L.latLng(d[0], d[1]), {alvos: nav.alvos, nome: nav.nome}); }
+  if (nav) { const d = nav.dest; irPara(L.latLng(d[0], d[1]), {alvos: nav.alvos, nome: nav.nome, pontas: nav.pontas}); }
   else toast('Origem marcada. Agora toque longo no destino (ou toque num elemento) e escolha "Ir para aqui".');
 }
 function limparOrigem() { origemFixa = null; if (mkOrigem) { map.removeLayer(mkOrigem); mkOrigem = null; } }
@@ -1783,7 +1855,7 @@ async function irPara(ll, extra) {
   try { R = await redeCaminhos(); } catch (e) { aviso('Sem caminhos', 'Não consegui ler a camada dos caminhos. ' + esc(e.message || '')); return; }
   if (!R) { aviso('Sem caminhos', 'Para dar indicações é preciso uma camada de linhas chamada "Caminhos" (na Drive ou criada na app).'); return; }
   terminarNav(true);
-  nav = {R, dest: [ll.lat, ll.lng], alvos: (extra && extra.alvos) || [[ll.lat, ll.lng]], nome: (extra && extra.nome) || '', origem: origemFixa ? [origemFixa.lat, origemFixa.lng] : null, fora: 0, avisos: new Set(), camada: L.layerGroup().addTo(map), segue: true};
+  nav = {R, dest: [ll.lat, ll.lng], alvos: (extra && extra.alvos) || [[ll.lat, ll.lng]], nome: (extra && extra.nome) || '', pontas: (extra && extra.pontas) || null, origem: origemFixa ? [origemFixa.lat, origemFixa.lng] : null, fora: 0, avisos: new Set(), camada: L.layerGroup().addTo(map), segue: true};
   map.closePopup();
   document.body.classList.add('navegar'); modoNav('resumo'); soltar(false);
   $('navDe').style.display = nav.origem ? 'flex' : 'none';
@@ -1811,13 +1883,24 @@ function desenharRota() {
 }
 function verPercurso() {
   if (!nav || !nav.lls) return;
-  map.fitBounds(L.latLngBounds(nav.lls.concat([nav.o, nav.dest])), {paddingTopLeft: [30, nav.modo === 'guiar' ? 130 : 40], paddingBottomRight: [30, 200]});
+  const todos = nav.modo === 'resumo' && nav.alts ? [].concat(...nav.alts.map(r => r.pts.map(p => nav.R.ll(p[0], p[1])))) : nav.lls;
+  map.fitBounds(L.latLngBounds(todos.concat([nav.o, nav.dest])), {paddingTopLeft: [30, nav.modo === 'guiar' ? 130 : 40], paddingBottomRight: [30, (($('navB').offsetHeight || 180) + 20)]});
 }
 function calcularNav() {
   if (!nav || (!pos && !nav.origem)) return;
   const o = nav.o = nav.origem || [pos.lat, pos.lng];
-  const R = nav.R, r = percurso(R, o, nav.alvos);
+  const R = nav.R;
+  nav.alts = null;
+  if (nav.modo === 'resumo' && nav.pontas) { // linha de portas: ir a uma ponta ou à outra (as que têm caminho perto)
+    const pr = nav.pontas.map(pt => { const r = percurso(R, o, [pt.ll]); if (r) { r.comp = comprRota(r); r.ar = arestasRota(r); r.etq = pt.nome; } return r; }).filter(r => r && r.saida <= PONTA_MAX);
+    if (pr.length === 2) nav.alts = pr.sort((p, q) => p.comp - q.comp);
+    else if (pr.length === 1) { nav.alts = percursos(R, o, [pr[0].alvo], 3); nav.alts.forEach(r => r.etq = pr[0].etq); }
+  }
+  if (nav.modo === 'resumo' && !nav.alts) nav.alts = percursos(R, o, nav.alvos, 3);
+  if (nav.modo !== 'resumo') nav.alts = null;
+  const r = nav.alts ? nav.alts[0] : percurso(R, o, nav.alvoEscolhido ? [nav.alvoEscolhido] : nav.alvos);
   if (!r) { aviso('Sem percurso', 'Não encontrei um caminho até lá.'); terminarNav(); return; }
+  if (nav.alts) { escolherAlt(0); verPercurso(); return; }
   nav.rota = r; nav.dest = r.alvo; nav.mkDest.setLatLng(r.alvo); nav.ind = indicacoes(r); nav.avisos = new Set(); nav.fora = 0;
   nav.total = nav.ind.cum[nav.ind.cum.length - 1];
   desenharRota();
@@ -1827,8 +1910,43 @@ function calcularNav() {
     verPercurso();
   } else navAtualizar();
 }
+/* escolher um dos percursos alternativos (lista em baixo ou tocar na linha no mapa) */
+function escolherAlt(k) {
+  if (!nav || !nav.alts || !nav.alts[k]) return;
+  const r = nav.rota = nav.alts[k]; nav.altSel = k; nav.alvoEscolhido = nav.pontas ? r.alvo : null;
+  nav.dest = r.alvo; nav.mkDest.setLatLng(r.alvo); nav.ind = indicacoes(r); nav.avisos = new Set(); nav.fora = 0;
+  nav.total = nav.ind.cum[nav.ind.cum.length - 1];
+  desenharAlts(); desenharRota();
+  const tot = r.entrada + nav.total + r.saida;
+  $('navResto').textContent = `${fmtDist(tot)} · ~${fmtMin(tot / 1000 / 25)} de carro · ~${fmtMin(tot / 1000 / 4.5)} a pé`;
+  const box = $('navAlt'), n = nav.alts.length;
+  box.classList.toggle('on', n > 1);
+  const melhor = nav.alts[0].comp;
+  box.innerHTML = n > 1 ? nav.alts.map((a, j) => `<button type="button" data-k="${j}" class="${j === k ? 'sel' : ''}"><i style="background:${j === k ? '#1a73e8' : '#9aa0a6'}"></i><span>${a.etq && new Set(nav.alts.map(x => x.etq)).size > 1 ? `<b>${esc(a.etq)}</b><br>` : ''}<b>${fmtDist(a.comp)}</b> · 🚙 ${fmtMin(a.comp / 1000 / 25)} · 🚶 ${fmtMin(a.comp / 1000 / 4.5)}</span><small>${j === 0 ? 'mais curto' : '+' + fmtDist(a.comp - melhor)}</small></button>`).join('') : '';
+}
+function desenharAlts() {
+  if (nav.altCam) nav.camada.removeLayer(nav.altCam);
+  nav.altCam = L.layerGroup().addTo(nav.camada);
+  if (!nav.alts || nav.alts.length < 2 || nav.modo !== 'resumo') return;
+  nav.alts.forEach((a, j) => {
+    const lls = a.pts.map(p => nav.R.ll(p[0], p[1]));
+    if (j !== nav.altSel) {
+      L.polyline(lls, {color: '#fff', weight: 9, opacity: .7, interactive: false}).addTo(nav.altCam);
+      L.polyline(lls, {color: '#9aa0a6', weight: 5, opacity: 1, interactive: false}).addTo(nav.altCam);
+      L.polyline(lls, {color: '#000', weight: 24, opacity: 0}).on('click', ev => { L.DomEvent.stop(ev); escolherAlt(j); }).addTo(nav.altCam); // zona larga para tocar
+    }
+    // etiqueta num ponto do percurso que não seja partilhado com os outros
+    let m = lls[Math.floor(lls.length / 2)];
+    const so = a.nosIds.map((id, i) => i).filter(i => i > 0 && a.nosIds[i] >= 0 && a.nosIds[i - 1] >= 0 && !nav.alts.some((b, q) => q !== j && b.ar.has(a.nosIds[i - 1] < a.nosIds[i] ? a.nosIds[i - 1] + ',' + a.nosIds[i] : a.nosIds[i] + ',' + a.nosIds[i - 1])));
+    if (so.length) m = lls[so[Math.floor(so.length / 2)]];
+    L.marker(m, {icon: L.divIcon({className: '', html: `<span class="altEtq${j === nav.altSel ? ' sel' : ''}">${a.etq && new Set(nav.alts.map(x => x.etq)).size > 1 ? esc(a.etq.replace('Ponta ', '')) + ' · ' : ''}${fmtMin(a.comp / 1000 / 25)}</span>`, iconSize: [0, 0]}), zIndexOffset: j === nav.altSel ? 2000 : 1000})
+      .on('click', ev => { L.DomEvent.stop(ev); escolherAlt(j); }).addTo(nav.altCam);
+  });
+}
+$('navAlt').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) escolherAlt(+b.dataset.k); });
 function comecarNav() {
   if (!nav || !nav.rota) return;
+  if (nav.altCam) { nav.camada.removeLayer(nav.altCam); nav.altCam = null; }
   $('bNavRodar').classList.toggle('off', !rodarOn); $('bNavRodar').textContent = rodarOn ? '🧭 Rodar' : '⬆ Norte';
   modoNav('guiar'); soltar(false);
   falar(' '); // no iPhone a voz só funciona depois de um toque
@@ -1918,7 +2036,7 @@ $('bNavVer').onclick = () => { soltar(true); verPercurso(); };
 $('bNavRodar').onclick = () => { rodarOn = !rodarOn; ls.set('np_rodar', rodarOn); $('bNavRodar').classList.toggle('off', !rodarOn); $('bNavRodar').textContent = rodarOn ? '🧭 Rodar' : '⬆ Norte'; if (!rodarOn) rodarMapa(false); if (pos && nav) camara(L.latLng(pos.lat, pos.lng), nav.rumo); };
 $('bNavCentrar').onclick = () => { soltar(false); if (pos) camara(L.latLng(pos.lat, pos.lng), nav.rumo); };
 map.on('dragstart', () => { if (nav && nav.modo === 'guiar') soltar(true); });
-$('bNavAqui').onclick = () => { if (!nav) return; const d = nav.dest; limparOrigem(); irPara(L.latLng(d[0], d[1]), {alvos: nav.alvos, nome: nav.nome}); };
+$('bNavAqui').onclick = () => { if (!nav) return; const d = nav.dest; limparOrigem(); irPara(L.latLng(d[0], d[1]), {alvos: nav.alvos, nome: nav.nome, pontas: nav.pontas}); };
 $('bNavVoz').onclick = () => { navVoz = !navVoz; ls.set('np_voz', navVoz); $('bNavVoz').classList.toggle('off', !navVoz); if (navVoz) falar('Voz ligada'); else try { speechSynthesis.cancel(); } catch (e) {} };
 /* toque longo no mapa: ir para esse sítio */
 map.on('contextmenu', e => {
@@ -1929,6 +2047,21 @@ map.on('contextmenu', e => {
 
 /* ---------- Ir para… (destinos com nome) ---------- */
 const semAcentos = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/* As duas pontas de uma linha (ex.: linha de portas): as pontas das linhas que ficam mais afastadas uma da outra.
+   Devolve [{ll: [lat, lng], nome: 'Ponta norte'}, …] ou null. */
+function pontasLinha(g) {
+  const linhas = [], junta = g => { if (!g) return; if (g.type === 'LineString') linhas.push(g.coordinates); else if (g.type === 'MultiLineString') g.coordinates.forEach(c => linhas.push(c)); else if (g.type === 'GeometryCollection') g.geometries.forEach(junta); };
+  junta(g);
+  const ends = []; linhas.forEach(c => { if (c.length > 1) { ends.push(c[0], c[c.length - 1]); } });
+  if (ends.length < 2) return null;
+  const kx = Math.cos(37.8 * Math.PI / 180) * 111320, ky = 110540, d = (a, b) => Math.hypot((a[0] - b[0]) * kx, (a[1] - b[1]) * ky);
+  let best = [ends[0], ends[1]], dm = -1;
+  for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) { const x = d(ends[i], ends[j]); if (x > dm) { dm = x; best = [ends[i], ends[j]]; } }
+  if (dm < 30) return null; // linha curta: não vale a pena escolher o lado
+  const [a, b] = best, dx = (b[0] - a[0]) * kx, dy = (b[1] - a[1]) * ky;
+  const nomes = Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? ['Ponta sul', 'Ponta norte'] : ['Ponta norte', 'Ponta sul']) : (dx > 0 ? ['Ponta oeste', 'Ponta este'] : ['Ponta este', 'Ponta oeste']);
+  return [{ll: [a[1], a[0]], nome: nomes[0]}, {ll: [b[1], b[0]], nome: nomes[1]}];
+}
 function amostrar(g) { // pontos de um elemento, a cada ~15 m
   const out = [], kx = Math.cos(37.8 * Math.PI / 180) * 111320, ky = 110540;
   const linha = cs => { for (let i = 0; i < cs.length; i++) { out.push([cs[i][1], cs[i][0]]); if (i + 1 < cs.length) { const d = Math.hypot((cs[i + 1][0] - cs[i][0]) * kx, (cs[i + 1][1] - cs[i][1]) * ky), n = Math.floor(d / 15); for (let k = 1; k < n; k++) out.push([cs[i][1] + (cs[i + 1][1] - cs[i][1]) * k / n, cs[i][0] + (cs[i + 1][0] - cs[i][0]) * k / n]); } } };
@@ -1948,11 +2081,13 @@ async function destinos() {
     if (!i.editavel && !/^portas/i.test(n)) continue;
     let fc; try { fc = await lerFc(i); } catch (e) { continue; }
     const fs = (fc.features || []).filter(f => f && f.geometry);
-    if (/^portas/i.test(n)) { const alvos = [].concat(...fs.map(f => amostrar(f.geometry))); if (alvos.length) lst.push({nome: n.replace(/^portas\s*/i, '') || n, sub: 'Linha das portas', alvos}); continue; }
+    if (/^portas/i.test(n)) { const alvos = [].concat(...fs.map(f => amostrar(f.geometry))); if (alvos.length) lst.push({nome: n.replace(/^portas\s*/i, '') || n, sub: 'Linha das portas', alvos, pontas: pontasLinha({type: 'GeometryCollection', geometries: fs.map(f => f.geometry)})}); continue; }
     fs.forEach((f, k) => {
       const p = f.properties || {}; const nm = [p.nome, p.Nome, p.name].find(v => v != null && String(v).trim() !== '');
       const alvos = amostrar(f.geometry); if (!alvos.length) return;
-      lst.push({nome: nm ? String(nm) : fs.length === 1 ? n : `${n} ${k + 1}`, sub: nm || fs.length > 1 ? n : 'Local', alvos});
+      const principal = nm ? String(nm) : fs.length === 1 ? n : `${n} ${k + 1}`;
+      lst.push({nome: principal, sub: nm || fs.length > 1 ? n : 'Local', alvos});
+      outrosNomes(p).forEach(o => { if (o.toLowerCase() !== principal.toLowerCase()) lst.push({nome: o, sub: `= ${principal}`, alvos}); });
     });
   }
   return lst.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
@@ -1967,7 +2102,7 @@ async function abrirIrPara(qInicial) {
     if (modo === 'de') { origemDlg = {nome: d.nome, ll: centroAlvos(d.alvos)}; modo = 'para'; $('bDe').innerHTML = deTxt(); $('f_dest').value = ''; $('f_dest').placeholder = 'Escreva o nome (ex.: Moreiras)'; desenhar(); $('f_dest').focus(); return; }
     dlg.close();
     if (origemDlg) marcarOrigem(L.latLng(origemDlg.ll[0], origemDlg.ll[1]), true); else limparOrigem();
-    irPara(L.latLng(d.alvos[0][0], d.alvos[0][1]), {alvos: d.alvos, nome: d.nome});
+    irPara(L.latLng(d.alvos[0][0], d.alvos[0][1]), {alvos: d.alvos, nome: d.nome, pontas: d.pontas});
   };
   abrirDlg(`<h2>Ir para…</h2>
     <div class="campoNav"><b>De</b><button type="button" id="bDe">${deTxt()}</button></div>
