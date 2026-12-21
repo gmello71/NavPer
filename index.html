@@ -310,7 +310,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (m)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (n)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -964,7 +964,8 @@ function aplicarFilaLocal(c) { // mostra o que ainda não foi enviado
 /* visitantes: camadas públicas que ainda não tinham visto passam para o mapa (uma vez) */
 function novasPublicas() {
   const vistos = ls.get('np_vistos', []), novas = [];
-  catalogo.forEach(i => { if (publicaV(i) && !vistos.includes(i.id)) { vistos.push(i.id); if (!noMapa.includes(i.id)) { noMapa.push(i.id); novas.push(i.id); } } });
+  noMapa = noMapa.filter(id => { const i = catalogo.find(x => x.id === id); return !(i && escondidaV(i)); });
+  catalogo.forEach(i => { if (publicaV(i) && !vistos.includes(i.id)) { vistos.push(i.id); if (!escondidaV(i) && !noMapa.includes(i.id)) { noMapa.push(i.id); novas.push(i.id); } } });
   ls.set('np_vistos', vistos); ls.set('np_mapa', noMapa); return novas;
 }
 function trocarPorCopias(l) { // camada do ArcGIS que passou a ter cópia editável: usa a cópia
@@ -1192,7 +1193,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (m)';
+const VERSAO_APP = '21 dez 2026 (n)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -2225,7 +2226,10 @@ function amostrar(g) { // pontos de um elemento, a cada ~15 m
 }
 /* camadas que a app dos visitantes mostra */
 const publicaV = i => i.papel === 'limite' || /^(caminhos|pontos de interesse)$/i.test(nomeCam(i)) || /^(portas|barragens)/i.test(i.nome || '') || !!(i.meta && i.meta.publica);
-const catDe = i => { const n = nomeCam(i), c = i.meta && i.meta.categoria; return /^pontos de interesse$/i.test(n) ? 'Pontos de interesse' : /^portas/i.test(n) ? 'Portas' : (c && !/^importadas$/i.test(c)) ? c : n; };
+/* camadas públicas que não aparecem no mapa dos visitantes: só contam na procura e no Descobrir, e só os elementos com nome */
+const escondidaV = i => /^barragens/i.test(i.nome || '') || /^barragens/i.test(nomeCam(i));
+const temNome = p => [p.nome, p.Nome, p.name].some(v => v != null && String(v).trim() !== '');
+const catDe = i => { const n = nomeCam(i), c = i.meta && i.meta.categoria; return /^pontos de interesse$/i.test(n) ? 'Pontos de interesse' : /^portas/i.test(n) ? 'Portas' : escondidaV(i) ? 'Barragens' : (c && !/^importadas$/i.test(c)) ? c : n; };
 const nomeElem = (i, p, k, total) => { const n = nomeCam(i), nm = [p.nome, p.Nome, p.name].find(v => v != null && String(v).trim() !== ''); if (nm) return String(nm);
   const cp = i.meta && i.meta.estilo && i.meta.estilo.campo; if (cp && p[cp] != null && String(p[cp]).trim() !== '') return n.replace(/s$/i, '') + ' ' + p[cp];
   return total === 1 ? n : `${n} ${k + 1}`; };
@@ -2234,7 +2238,6 @@ async function destinos() {
   for (const i of catalogo) {
     const n = nomeCam(i);
     if (/^caminhos|^liga|^erros/i.test(n) || i.papel === 'limite' || i.grande) continue;
-    if (/^barragens/i.test(i.nome || '')) continue;
     if (VISITA ? !publicaV(i) : (!i.editavel && !/^portas/i.test(n) && !/^pontos de interesse$/i.test(n))) continue;
     const cat = catDe(i) === n ? '' : catDe(i);
     let fc; try { fc = await lerFc(i); } catch (e) { continue; }
@@ -2242,6 +2245,7 @@ async function destinos() {
     if (/^portas/i.test(n)) { const alvos = [].concat(...fs.map(f => amostrar(f.geometry))); if (alvos.length) lst.push({nome: n.replace(/^portas\s*/i, '') || n, sub: 'Linha das portas', alvos, pontas: pontasLinha({type: 'GeometryCollection', geometries: fs.map(f => f.geometry)})}); continue; }
     fs.forEach((f, k) => {
       const p = f.properties || {};
+      if (escondidaV(i) && !temNome(p)) return;
       const alvos = amostrar(f.geometry); if (!alvos.length) return;
       const principal = nomeElem(i, p, k, fs.length), nm = principal !== n && !principal.startsWith(n + ' ');
       lst.push({nome: principal, sub: nm || fs.length > 1 ? n + (cat && cat !== n ? ' · ' + cat : '') : (cat || 'Local'), alvos});
@@ -2495,7 +2499,7 @@ function convidarDlg() {
 const infoPOI = () => catalogo.find(i => /^pontos de interesse$/i.test(nomeCam(i)));
 const descDe = p => p.descricao || p.Descricao || p.descrição || p.nota || '';
 async function abrirDescobrir() {
-  const fontes = catalogo.filter(i => publicaV(i) && i.papel !== 'limite' && !/^(caminhos|barragens)/i.test(i.nome || '') && !/^caminhos/i.test(nomeCam(i)));
+  const fontes = catalogo.filter(i => publicaV(i) && i.papel !== 'limite' && !/^caminhos/i.test(i.nome || '') && !/^caminhos/i.test(nomeCam(i)));
   const itens = [];
   for (const info of fontes) {
     let fc; try { fc = await lerFc(info); } catch (e) { continue; }
@@ -2503,13 +2507,14 @@ async function abrirDescobrir() {
     const fs = (fc.features || []).filter(f => f && f.geometry);
     if (/^portas/i.test(n)) { const a = [].concat(...fs.map(f => amostrar(f.geometry))); if (a.length) itens.push({f: null, info, cat, nome: n.replace(/^portas\s*/i, '') || n, outros: [], desc: 'Linha de portas', alvos: a, ll: a[Math.floor(a.length / 2)], pontas: pontasLinha({type: 'GeometryCollection', geometries: fs.map(f => f.geometry)})}); continue; }
     fs.forEach((f, k) => {
-      const p = f.properties || {}, a = amostrar(f.geometry); if (!a.length) return;
+      const p = f.properties || {}; if (escondidaV(info) && !temNome(p)) return;
+      const a = amostrar(f.geometry); if (!a.length) return;
       itens.push({f, info, cat, nome: nomeElem(info, p, k, fs.length), outros: outrosNomes(p), desc: descDe(p), foto: p.foto, alvos: a, ll: a[Math.floor(a.length / 2)]});
     });
   }
   const aqui = pos ? [pos.lat, pos.lng] : null;
   itens.forEach(x => { x.d = aqui ? distM(aqui, x.ll) : null; });
-  const ORD = ['Pontos de interesse', 'Montes', 'Comedouros', 'Portas'], ord = c => { const k = ORD.indexOf(c); return k < 0 ? 99 : k; };
+  const ORD = ['Pontos de interesse', 'Montes', 'Comedouros', 'Portas', 'Barragens'], ord = c => { const k = ORD.indexOf(c); return k < 0 ? 99 : k; };
   const cats = [...new Set(itens.map(x => x.cat))].sort((a, b) => ord(a) - ord(b) || a.localeCompare(b, 'pt'));
   let catSel = cats.includes('Pontos de interesse') ? 'Pontos de interesse' : 'Todos', vis = [];
   abrirDlg(`<h2>Descobrir</h2><input id="f_dq2" type="search" placeholder="Procurar por nome" autocomplete="off" style="width:100%">
