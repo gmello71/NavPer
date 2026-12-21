@@ -46,6 +46,7 @@ body.visita.sem-criar.sem-gravar #tools:not(.ed){grid-template-columns:repeat(5,
 #entCaixa input{width:100%;height:46px;border-radius:10px;border:1px solid var(--line);background:#1f221b;color:var(--ink);padding:0 12px;font-size:16px;margin-bottom:10px}
 #entCaixa label{display:block;margin:6px 0 4px;font-size:14px;color:var(--mut)}
 #entCaixa .pri{background:var(--acc);color:#111;border-radius:12px;margin-top:6px}#entCaixa .pri:disabled{opacity:.6}#entErro.info{color:var(--mut)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}.chips button{padding:6px 12px;border-radius:16px;background:rgba(255,255,255,.12);min-height:34px}.chips button.on{background:var(--acc);color:#111;font-weight:700}
 .poi{border-top:1px solid var(--line);padding:10px 0}.poi p{margin:6px 0;white-space:pre-wrap}.poi img{width:100%;border-radius:10px;margin-top:6px}.poi .row{display:flex;gap:6px;flex-wrap:wrap}.poi .row button{flex:1;min-height:40px;border-radius:10px;background:rgba(255,255,255,.12)}
 #tools:not(.ed) [data-m~=ver],#tools.ed.ponto [data-m~=ponto],#tools.ed.linha [data-m~=traco],#tools.ed.poligono [data-m~=traco],#tools.ed [data-m~=ed]{display:flex}
 #edInfo{grid-column:1/-1;align-items:center;gap:8px;font-size:14px;padding:2px 6px 4px}
@@ -309,7 +310,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (j)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (k)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -529,7 +530,7 @@ const carregadas = {};             // id -> {id, info, meta, fc, grupo, visivel}
 let noMapa = ls.get('np_mapa', null); // ids no mapa, por ordem
 let cores = ls.get('np_cores', {});
 let estilos = ls.get('np_estilos', {}); // grossura, tamanho, preenchimento e transparência escolhidos neste aparelho
-const estiloExtra = c => Object.assign({}, (c.info.editavel && c.meta.estilo) || {}, estilos[c.id] || {}, c._previa || {});
+const estiloExtra = c => Object.assign({}, (c.info.editavel ? c.meta.estilo : VISITA && c.info.meta && c.info.meta.publica && c.info.meta.estilo) || {}, estilos[c.id] || {}, c._previa || {});
 let fila = ls.get('np_fila', []); fila.forEach(x => x.env = false);
 const canvas = L.canvas({padding: .5});
 let CENTRO = ls.get('np_config', {}).centro || null;
@@ -558,7 +559,7 @@ function nomeBonito(i) {
   if ((m = n.match(/^Contagem_(\d{4})_\d\d_(\w+)/))) return `Contagem ${MESES[m[2]] || m[2]} ${m[1]}`;
   if ((m = n.match(/^Sementeira_?(\d{4})/i))) return `Sementeira ${m[1]}`;
   if ((m = n.match(/Predadores_(\d{4})/i))) return `Predadores ${m[1]}`;
-  if ((m = n.match(/^Barragens_?(\d{4})/i))) return `Barragens ${m[1]}`;
+  if ((m = n.match(/^Barragens_?(\d{4})/i))) return VISITA ? 'Barragens' : `Barragens ${m[1]}`;
   if (/^Solos/i.test(n)) return 'Solos';
   if (/^Montes/i.test(n)) return 'Montes';
   if (/^declives/i.test(n)) return 'Declives';
@@ -583,6 +584,8 @@ function estiloDe(c) {
   const n = c.info.nome, cor = cores[c.id];
   if (c.info.editavel && c.meta.origem_nome) { const b = estiloDe({id: c.id, info: {nome: c.meta.origem_nome, papel: c.info.papel}, meta: {}}); return Object.assign(b, {cor: c.meta.cor || b.cor, tipo: c.meta.tipo}); }
   if (c.info.editavel) return {cor: c.meta.cor || '#ffb000', simbolo: c.meta.simbolo || 'circulo', rotulo: c.meta.rotulo, tipo: c.meta.tipo};
+  if (VISITA && c.info.meta && c.info.meta.publica && c.info.meta.origem_nome) { const m = c.info.meta, b = estiloDe({id: c.id, info: {nome: m.origem_nome}, meta: {}}); return Object.assign(b, {cor: m.cor || b.cor, tipo: m.tipo}); }
+  if (VISITA && c.info.meta && c.info.meta.publica) return {cor: c.info.meta.cor || '#ffb000', simbolo: c.info.meta.simbolo || 'circulo', rotulo: c.fc && c.fc.features.length > 1 ? 'elemento' : 'camada'};
   if (c.info.papel === 'limite') return {cor: cor || '#ffffff', contorno: true, peso: 3};
   if (/^Zonas_dos_Guardas/i.test(n)) return {cor: cor || '#ffe08a', contorno: true, traco: '6 5', rotulo: 'nome'};
   if (/^Batida/i.test(n)) return {cor: cor || '#ff4fd8', contorno: true, rotulo: 'nome'};
@@ -977,6 +980,9 @@ async function carregar(rapido) {
   Object.values(carregadas).forEach(c => c.grupo && map.removeLayer(c.grupo));
   Object.keys(carregadas).forEach(k => delete carregadas[k]);
   if (!noMapa) { if (catalogo.length) { noMapa = catalogo.filter(i => VISITA ? (i.papel === 'limite' || /^(caminhos|pontos de interesse)$/i.test(nomeCam(i))) : (i.papel === 'limite' || i.editavel || /^(caminhos|portas)/i.test(i.nome))).map(i => i.id); ls.set('np_mapa', noMapa); } else noMapa = []; }
+  if (VISITA) { const vistos = ls.get('np_vistos', []); let mud = false;
+    catalogo.forEach(i => { if (publicaV(i) && !vistos.includes(i.id)) { vistos.push(i.id); mud = true; if (!noMapa.includes(i.id)) noMapa.push(i.id); } });
+    if (mud) { ls.set('np_vistos', vistos); ls.set('np_mapa', noMapa); } }
   noMapa = trocarPorCopias(noMapa); ls.set('np_mapa', noMapa);
   noMapa = noMapa.filter(id => catalogo.some(i => i.id === id));
   listaCamadas();
@@ -1182,7 +1188,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (j)';
+const VERSAO_APP = '21 dez 2026 (k)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1350,7 +1356,7 @@ function configCamada(c) {
   const ed = c.info.editavel && pode.camada(c), e = estiloDe(c), m = metaDe(c);
   const corHex = /^#[0-9a-f]{6}$/i.test(e.cor) ? e.cor : '#ffb000';
   const autor = c.info.editavel && m.criado_por_nome ? `<p class="msg">Criada por ${esc(m.criado_por_nome)}${m.criado_em ? ' em ' + esc(String(m.criado_em).slice(0, 16)) : ''}</p>` : '';
-  abrirDlg(`<h2>${esc(nomeBonito(c.info))}</h2>${autor}${ed ? campo('nome', 'Nome', c.meta.nome) + '<p class="erro" id="nomeErr"></p>' + campoCategoria(grupoDe(c.info)) : `<p class="msg">${esc(grupoDe(c.info))} · ${c.info.editavel ? (pode.acrescentar() ? 'pode acrescentar elementos; nome e campos só quem a criou ou tem Edição total' : 'só de leitura') : 'só de leitura'}</p>`}
+  abrirDlg(`<h2>${esc(nomeBonito(c.info))}</h2>${autor}${ed ? campo('nome', 'Nome', c.meta.nome) + '<p class="erro" id="nomeErr"></p>' + campoCategoria(grupoDe(c.info)) + (c.info.editavel ? `<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="publica" ${c.meta.publica ? 'checked' : ''} style="width:22px;height:22px;flex:none"> Local público: aparece na NavPer dos visitantes (Ir para… e Descobrir)</label>` : '') : `<p class="msg">${esc(grupoDe(c.info))} · ${c.info.editavel ? (pode.acrescentar() ? 'pode acrescentar elementos; nome e campos só quem a criou ou tem Edição total' : 'só de leitura') : 'só de leitura'}</p>`}
     ${(() => { const f1 = c.fc.features.length === 1 && c.info.editavel ? c.fc.features[0] : null;
       if (f1 && pode.elemento(c, f1)) return `<label for="f_outrosCam">Outros nomes deste local <small style="color:var(--mut)">(separados por vírgulas; aparecem no "Ir para…")</small></label><input id="f_outrosCam" name="outrosCam" type="text" value="${esc(f1.properties.outros_nomes || '')}" autocomplete="off">`;
       return c.info.editavel && c.fc.features.length > 1 ? '<p class="msg">Para dar outros nomes a um local desta camada: toque nele no mapa → Editar dados.</p>' : ''; })()}
@@ -1374,7 +1380,7 @@ function configCamada(c) {
       if (ed) {
         const nn = String(fd.get('nome') || '').trim();
         if (nn && nomeRepetido(nn, c.id)) { $('nomeErr').textContent = 'Já existe uma camada com esse nome. Escolha outro.'; $('f_nome').focus(); return false; }
-        c.meta.nome = nn || c.meta.nome; c.meta.cor = fd.get('cor'); c.meta.campos = lerEditorCampos(); { const cat = lerCategoria(fd); c.meta.categoria = cat === 'As minhas camadas' ? '' : cat; } if (novoEst) c.meta.estilo = novoEst; c.info.meta = c.meta;
+        c.meta.nome = nn || c.meta.nome; c.meta.cor = fd.get('cor'); c.meta.campos = lerEditorCampos(); { const cat = lerCategoria(fd); c.meta.categoria = cat === 'As minhas camadas' ? '' : cat; } if (novoEst) c.meta.estilo = novoEst; if (c.info.editavel) c.meta.publica = !!fd.get('publica'); c.info.meta = c.meta;
         if (novoEst && estilos[c.id]) { delete estilos[c.id]; ls.set('np_estilos', estilos); }
         enfileirar(c, {meta: true});
       } else { cores[c.id] = fd.get('cor'); ls.set('np_cores', cores); if (novoEst) { estilos[c.id] = novoEst; ls.set('np_estilos', estilos); } }
@@ -2211,22 +2217,29 @@ function amostrar(g) { // pontos de um elemento, a cada ~15 m
   else if (g.type === 'MultiPolygon') g.coordinates.forEach(p => p.forEach(linha));
   return out;
 }
+/* camadas que a app dos visitantes mostra */
+const publicaV = i => i.papel === 'limite' || /^(caminhos|pontos de interesse)$/i.test(nomeCam(i)) || /^(portas|barragens)/i.test(i.nome || '') || !!(i.meta && i.meta.publica);
+const catDe = i => { const n = nomeCam(i), c = i.meta && i.meta.categoria; return /^pontos de interesse$/i.test(n) ? 'Pontos de interesse' : /^portas/i.test(n) ? 'Portas' : (c && !/^importadas$/i.test(c)) ? c : n; };
+const nomeElem = (i, p, k, total) => { const n = nomeCam(i), nm = [p.nome, p.Nome, p.name].find(v => v != null && String(v).trim() !== ''); if (nm) return String(nm);
+  const cp = i.meta && i.meta.estilo && i.meta.estilo.campo; if (cp && p[cp] != null && String(p[cp]).trim() !== '') return n.replace(/s$/i, '') + ' ' + p[cp];
+  return total === 1 ? n : `${n} ${k + 1}`; };
 async function destinos() {
   const lst = [];
   for (const i of catalogo) {
     const n = nomeCam(i);
     if (/^caminhos|^liga|^erros/i.test(n) || i.papel === 'limite' || i.grande) continue;
-    if (!i.editavel && !/^portas/i.test(n) && !/^pontos de interesse$/i.test(n)) continue;
-    if (VISITA && /^caminhos/i.test(n)) continue;
+    if (/^barragens/i.test(i.nome || '')) continue;
+    if (VISITA ? !publicaV(i) : (!i.editavel && !/^portas/i.test(n) && !/^pontos de interesse$/i.test(n))) continue;
+    const cat = catDe(i) === n ? '' : catDe(i);
     let fc; try { fc = await lerFc(i); } catch (e) { continue; }
     const fs = (fc.features || []).filter(f => f && f.geometry);
     if (/^portas/i.test(n)) { const alvos = [].concat(...fs.map(f => amostrar(f.geometry))); if (alvos.length) lst.push({nome: n.replace(/^portas\s*/i, '') || n, sub: 'Linha das portas', alvos, pontas: pontasLinha({type: 'GeometryCollection', geometries: fs.map(f => f.geometry)})}); continue; }
     fs.forEach((f, k) => {
-      const p = f.properties || {}; const nm = [p.nome, p.Nome, p.name].find(v => v != null && String(v).trim() !== '');
+      const p = f.properties || {};
       const alvos = amostrar(f.geometry); if (!alvos.length) return;
-      const principal = nm ? String(nm) : fs.length === 1 ? n : `${n} ${k + 1}`;
-      lst.push({nome: principal, sub: nm || fs.length > 1 ? n : 'Local', alvos});
-      outrosNomes(p).forEach(o => { if (o.toLowerCase() !== principal.toLowerCase()) lst.push({nome: o, sub: `= ${principal}`, alvos}); });
+      const principal = nomeElem(i, p, k, fs.length), nm = principal !== n && !principal.startsWith(n + ' ');
+      lst.push({nome: principal, sub: nm || fs.length > 1 ? n + (cat && cat !== n ? ' · ' + cat : '') : (cat || 'Local'), alvos});
+      outrosNomes(p).forEach(o => { if (o.toLowerCase() !== principal.toLowerCase()) lst.push({nome: o, sub: `= ${principal}` + (cat ? ' · ' + cat : ''), alvos}); });
     });
   }
   if (VISITA) pessoais.forEach(p => lst.push({nome: p.nome, sub: 'O meu ponto', alvos: [[p.lat, p.lng]]}));
@@ -2476,27 +2489,50 @@ function convidarDlg() {
 const infoPOI = () => catalogo.find(i => /^pontos de interesse$/i.test(nomeCam(i)));
 const descDe = p => p.descricao || p.Descricao || p.descrição || p.nota || '';
 async function abrirDescobrir() {
-  const info = infoPOI();
-  let fs = [];
-  if (info) { try { fs = ((await lerFc(info)).features || []).filter(f => f && f.geometry); } catch (e) { aviso('Sem ligação', 'Não consegui abrir os pontos de interesse. ' + esc(e.message)); return; } }
-  const ll = f => { const a = amostrar(f.geometry); return a[Math.floor(a.length / 2)]; };
+  const fontes = catalogo.filter(i => publicaV(i) && i.papel !== 'limite' && !/^(caminhos|barragens)/i.test(i.nome || '') && !/^caminhos/i.test(nomeCam(i)));
+  const itens = [];
+  for (const info of fontes) {
+    let fc; try { fc = await lerFc(info); } catch (e) { continue; }
+    const n = nomeCam(info), cat = catDe(info);
+    const fs = (fc.features || []).filter(f => f && f.geometry);
+    if (/^portas/i.test(n)) { const a = [].concat(...fs.map(f => amostrar(f.geometry))); if (a.length) itens.push({f: null, info, cat, nome: n.replace(/^portas\s*/i, '') || n, outros: [], desc: 'Linha de portas', alvos: a, ll: a[Math.floor(a.length / 2)], pontas: pontasLinha({type: 'GeometryCollection', geometries: fs.map(f => f.geometry)})}); continue; }
+    fs.forEach((f, k) => {
+      const p = f.properties || {}, a = amostrar(f.geometry); if (!a.length) return;
+      itens.push({f, info, cat, nome: nomeElem(info, p, k, fs.length), outros: outrosNomes(p), desc: descDe(p), foto: p.foto, alvos: a, ll: a[Math.floor(a.length / 2)]});
+    });
+  }
   const aqui = pos ? [pos.lat, pos.lng] : null;
-  const itens = fs.map(f => ({f, ll: ll(f), d: aqui && ll(f) ? distM(aqui, ll(f)) : null})).filter(x => x.ll).sort((a, b) => a.d != null && b.d != null ? a.d - b.d : String(a.f.properties.nome).localeCompare(String(b.f.properties.nome), 'pt'));
-  abrirDlg(`<h2>Descobrir</h2><p class="msg">${itens.length ? 'Pontos de interesse da herdade' + (aqui ? ', do mais perto para o mais longe.' : '.') : 'Ainda não há pontos de interesse no mapa.'}</p>
-    <div id="poiLst" style="max-height:62vh;overflow:auto">${itens.map((x, k) => { const p = x.f.properties || {}, d = descDe(p);
-      return `<div class="poi"><b>${esc(p.nome || 'Ponto ' + (k + 1))}</b>${x.d != null ? `<small> · a ${fmtDist(x.d)}</small>` : ''}
-        ${p.foto ? `<img src="${esc(p.foto)}" alt="" loading="lazy">` : ''}${d ? `<p>${esc(d)}</p>` : ''}
-        <div class="row"><button type="button" data-ver="${k}">Ver no mapa</button><button type="button" class="pri" data-ir="${k}">🧭 Ir para</button></div></div>`; }).join('')}</div>
+  itens.forEach(x => { x.d = aqui ? distM(aqui, x.ll) : null; });
+  const ORD = ['Pontos de interesse', 'Montes', 'Comedouros', 'Portas'], ord = c => { const k = ORD.indexOf(c); return k < 0 ? 99 : k; };
+  const cats = [...new Set(itens.map(x => x.cat))].sort((a, b) => ord(a) - ord(b) || a.localeCompare(b, 'pt'));
+  let catSel = cats.includes('Pontos de interesse') ? 'Pontos de interesse' : 'Todos', vis = [];
+  abrirDlg(`<h2>Descobrir</h2><input id="f_dq2" type="search" placeholder="Procurar por nome" autocomplete="off" style="width:100%">
+    <div id="dCats" class="chips">${['Todos'].concat(cats).map(c => `<button type="button" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div id="poiLst" style="max-height:56vh;overflow:auto"></div>
     <div class="dlgb"><button value="cancel">Fechar</button></div>`, () => {});
+  const desenharL = () => {
+    const q = semAcentos($('f_dq2').value).trim(), pal = q.split(/\s+/).filter(Boolean);
+    document.querySelectorAll('#dCats button').forEach(b => b.classList.toggle('on', !q && b.dataset.c === catSel));
+    vis = itens.filter(x => (q || catSel === 'Todos' || x.cat === catSel) && pal.every(w => semAcentos([x.nome, x.outros.join(' '), x.cat, x.desc].join(' ')).includes(w)))
+      .sort((a, b) => a.d != null && b.d != null ? a.d - b.d : a.nome.localeCompare(b.nome, 'pt'));
+    $('poiLst').innerHTML = vis.length ? vis.map((x, k) => `<div class="poi"><b>${esc(x.nome)}</b>${x.d != null ? `<small> · a ${fmtDist(x.d)}</small>` : ''}<br><small class="msg">${esc(x.cat)}${x.outros.length ? ' · também: ' + esc(x.outros.join(', ')) : ''}</small>
+        ${x.foto ? `<img src="${esc(x.foto)}" alt="" loading="lazy">` : ''}${x.desc ? `<p>${esc(x.desc)}</p>` : ''}
+        <div class="row"><button type="button" data-ver="${k}">Ver no mapa</button><button type="button" class="pri" data-ir="${k}">🧭 Ir para</button></div></div>`).join('')
+      : `<p class="msg">${itens.length ? 'Nada encontrado.' : 'Ainda não há locais no mapa.'}</p>`;
+  };
+  $('dCats').onclick = e => { const b = e.target.closest('button[data-c]'); if (!b) return; catSel = b.dataset.c; $('f_dq2').value = ''; $('f_dq2').dispatchEvent(new Event('input')); };
+  $('f_dq2').addEventListener('input', desenharL);
+  $('f_dq2').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
   $('poiLst').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    const x = itens[+(b.dataset.ver ?? b.dataset.ir)]; if (!x) return;
+    const x = vis[+(b.dataset.ver ?? b.dataset.ir)]; if (!x) return;
     dlg.close(); fecharPainel();
-    if (b.dataset.ir != null) { irPara(L.latLng(x.ll[0], x.ll[1]), {alvos: amostrar(x.f.geometry), nome: x.f.properties.nome || 'Ponto de interesse'}); return; }
-    if (info && !noMapa.includes(info.id)) porNoMapa(info.id);
+    if (b.dataset.ir != null) { irPara(L.latLng(x.ll[0], x.ll[1]), {alvos: x.alvos, nome: x.nome, pontas: x.pontas}); return; }
+    if (!noMapa.includes(x.info.id)) porNoMapa(x.info.id);
     map.setView(x.ll, 17);
-    const c = info && carregadas[info.id]; if (c && c.grupo) c.grupo.eachLayer(l => { if (l._ft === x.f) setTimeout(() => l.openPopup(), 300); });
+    const c = carregadas[x.info.id]; if (c && c.grupo) c.grupo.eachLayer(l => { if (x.f && l._ft === x.f) setTimeout(() => l.openPopup(), 300); });
   };
+  desenharL();
 }
 /* ---------- os meus pontos (só a própria pessoa os vê) ---------- */
 async function carregarPessoais() {
