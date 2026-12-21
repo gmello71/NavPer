@@ -47,6 +47,7 @@ body.visita.sem-criar.sem-gravar #tools:not(.ed){grid-template-columns:repeat(5,
 #entCaixa label{display:block;margin:6px 0 4px;font-size:14px;color:var(--mut)}
 #entCaixa .pri{background:var(--acc);color:#111;border-radius:12px;margin-top:6px}#entCaixa .pri:disabled{opacity:.6}#entErro.info{color:var(--mut)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}.chips button{padding:6px 12px;border-radius:16px;background:rgba(255,255,255,.12);min-height:34px}.chips button.on{background:var(--acc);color:#111;font-weight:700}
+.vlin{border-top:1px solid var(--line);padding:10px 0}.vlin small{margin-top:2px}
 .poi{border-top:1px solid var(--line);padding:10px 0}.poi p{margin:6px 0;white-space:pre-wrap}.poi img{width:100%;border-radius:10px;margin-top:6px}.poi .row{display:flex;gap:6px;flex-wrap:wrap}.poi .row button{flex:1;min-height:40px;border-radius:10px;background:rgba(255,255,255,.12)}
 #tools:not(.ed) [data-m~=ver],#tools.ed.ponto [data-m~=ponto],#tools.ed.linha [data-m~=traco],#tools.ed.poligono [data-m~=traco],#tools.ed [data-m~=ed]{display:flex}
 #edInfo{grid-column:1/-1;align-items:center;gap:8px;font-size:14px;padding:2px 6px 4px}
@@ -310,7 +311,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (q)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (r)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -1136,13 +1137,34 @@ function atualizarConta() {
   const el = $('conta'); if (!el) return;
   if (!EU) { el.innerHTML = ''; return; }
   el.innerHTML = `<h3 style="margin-top:0">Utilizador</h3><p>Entrou como <b>${esc(EU.nome)}</b> · ${esc(PERFIS[EU.perfil] || EU.perfil)}</p>
-    <div class="row">${EU.perfil === 'total' ? '<button id="bUtil">Utilizadores</button><button id="bReg">Registo</button>' : ''}<button id="bSair">Mudar de utilizador</button></div>`;
+    <div class="row">${EU.perfil === 'total' ? '<button id="bUtil">Utilizadores</button><button id="bReg">Registo</button>' : ''}${EU.vadmin ? '<button id="bVisit">Visitantes</button>' : ''}<button id="bSair">Mudar de utilizador</button></div>`;
   if ($('bUtil')) $('bUtil').onclick = verUtilizadores;
+  if ($('bVisit')) $('bVisit').onclick = verVisitantes;
   if ($('bReg')) $('bReg').onclick = verRegisto;
   $('bSair').onclick = () => {
     const n = fila.reduce((s, x) => s + x.up.length + x.del.length + (x.meta ? 1 : 0), 0);
     if (n) { aviso('Ainda há alterações por enviar', `Há ${n} alterações deste telemóvel que ainda não chegaram à Drive. Espere até aparecer "Guardado" (com rede) antes de mudar de utilizador.`); return; }
     confirmar('Sair e entrar com outra chave neste telemóvel?', 'Mudar de utilizador', () => { ls.set('np_chave', ''); ls.set('np_eu', null); EU = null; atualizarConta(); fecharPainel(); pedirChave(false); });
+  };
+}
+/* contas da NavPer dos visitantes (só o Gonçalo) */
+async function verVisitantes() {
+  let r;
+  try { r = await api('visitantes'); } catch (e) { aviso('Sem ligação', 'Para ver os visitantes é preciso rede. ' + esc(e.message || e)); return; }
+  const data = t => t ? String(t).slice(0, 10).split('-').reverse().join('/') : '—';
+  const ativas = r.contas.filter(c => c.ativa).sort((a, b) => a.nome.localeCompare(b.nome, 'pt')), inativas = r.contas.filter(c => !c.ativa);
+  const lin = (c, bot) => `<div class="vlin"><b>${esc(c.nome)}</b><small class="msg" style="display:block">${esc(c.email)}<br>Desde ${data(c.criado)}${c.convidado_por ? ' · convidado(a) por ' + esc(c.convidado_por) : ''} · última entrada ${data(c.ultimo)}${c.pontos ? ' · ' + c.pontos + ' pontos seus' : ''}${c.ativa ? '' : '<br>Desativada a ' + data(c.desativada_em)}</small>${bot}</div>`;
+  abrirDlg(`<h2>Visitantes da NavPer</h2><div id="visLst">
+    <h3>Contas ativas (${ativas.length})</h3>${ativas.map(c => lin(c, `<div class="row" style="margin-top:6px"><button type="button" class="dan" data-des="${esc(c.email)}">Desativar</button></div>`)).join('') || '<p class="msg">Ainda não há contas.</p>'}
+    ${inativas.length ? `<h3>Contas desativadas (${inativas.length})</h3>` + inativas.map(c => lin(c, `<div class="row" style="margin-top:6px"><button type="button" data-rea="${esc(c.email)}">Reativar</button></div>`)).join('') : ''}
+    <h3>Convites por usar (${r.convites.length})</h3>${r.convites.map(x => `<div class="vlin"><b>${esc(x.nome)}</b><small class="msg" style="display:block">${esc(x.email)} · ${x.estado === 'pendente' ? 'à espera da sua aprovação' : 'enviado, ainda não aceite'} · pedido por ${esc(x.pedido_por)} a ${data(x.criado)}</small><div class="row" style="margin-top:6px"><button type="button" class="dan" data-anu="${esc(x.id)}">Anular</button></div></div>`).join('') || '<p class="msg">Nenhum.</p>'}
+    <p class="msg">Desativar tira a pessoa da app logo, em todos os aparelhos. Os pontos dela ficam guardados e voltam se a reativar.</p></div>
+    <div class="dlgb"><button value="cancel">Fechar</button></div>`, () => {});
+  $('visLst').onclick = e => {
+    const b = e.target.closest('button[data-des],button[data-rea],button[data-anu]'); if (!b) return;
+    if (b.dataset.des) { const c = r.contas.find(x => x.email === b.dataset.des); confirmar(`Desativar a conta de ${c.nome}?`, 'Desativar', () => api('visitanteAtiva', {email: c.email, ativa: false}).then(() => { toast('Conta desativada.'); verVisitantes(); }).catch(er => aviso('Não desativei', esc(er.message || er)))); return; }
+    if (b.dataset.rea) { api('visitanteAtiva', {email: b.dataset.rea, ativa: true}).then(() => { toast('Conta reativada.'); verVisitantes(); }).catch(er => aviso('Não reativei', esc(er.message || er))); return; }
+    if (b.dataset.anu) { const x = r.convites.find(y => y.id === b.dataset.anu); confirmar(`Anular o convite de ${x.nome}?`, 'Anular', () => api('anularConvite', {id: x.id}).then(() => { toast('Convite anulado.'); verVisitantes(); }).catch(er => aviso('Não anulei', esc(er.message || er)))); }
   };
 }
 async function verUtilizadores() {
@@ -1198,7 +1220,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (q)';
+const VERSAO_APP = '21 dez 2026 (r)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
