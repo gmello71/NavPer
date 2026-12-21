@@ -1,6 +1,6 @@
 {
- "name": "NavPer",
- "short_name": "NavPer",
+ "name": "NavPer Gestão",
+ "short_name": "NavPer Gestão",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",

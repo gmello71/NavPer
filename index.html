@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>NavPer</title>
+<script>if (!/\/nav-visita(\/|$)/i.test(location.pathname)) { document.title = 'NavPer Gestão'; document.addEventListener('DOMContentLoaded', () => { const m = document.querySelector('meta[name=apple-mobile-web-app-title]'); if (m) m.content = 'NavPer Gestão'; const h = document.querySelector('#top h1'); if (h) h.textContent = 'NavPer Gestão'; }); }</script>
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="theme-color" content="#151711">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,6 +39,14 @@ body.sem-criar #tools:not(.ed){grid-template-columns:repeat(4,minmax(0,1fr))}
 body.sem-criar.sem-gravar #tools:not(.ed){grid-template-columns:repeat(3,minmax(0,1fr))}
 body.sem-gravar #bCaminho{display:none!important}
 #tools [data-m]{display:none}
+.soV{display:none!important}body.visita .soV{display:flex!important}body.visita .soG,body.visita #bCaminho,body.visita #bNova,body.visita #bAdd,body.visita #bCamadas,body.visita #sync,body.visita [data-a=estilo]{display:none!important}
+body.visita.sem-criar.sem-gravar #tools:not(.ed){grid-template-columns:repeat(5,minmax(0,1fr))}
+#entrada{position:fixed;inset:0;z-index:3000;background:#151711;overflow:auto;justify-content:center;align-items:flex-start;padding:calc(env(safe-area-inset-top) + 30px) 18px 40px}
+#entCaixa{width:100%;max-width:420px;text-align:left}#entCaixa h2{text-align:left}
+#entCaixa input{width:100%;height:46px;border-radius:10px;border:1px solid var(--line);background:#1f221b;color:var(--ink);padding:0 12px;font-size:16px;margin-bottom:10px}
+#entCaixa label{display:block;margin:6px 0 4px;font-size:14px;color:var(--mut)}
+#entCaixa .pri{background:var(--acc);color:#111;border-radius:12px;margin-top:6px}#entCaixa .pri:disabled{opacity:.6}#entErro.info{color:var(--mut)}
+.poi{border-top:1px solid var(--line);padding:10px 0}.poi p{margin:6px 0;white-space:pre-wrap}.poi img{width:100%;border-radius:10px;margin-top:6px}.poi .row{display:flex;gap:6px;flex-wrap:wrap}.poi .row button{flex:1;min-height:40px;border-radius:10px;background:rgba(255,255,255,.12)}
 #tools:not(.ed) [data-m~=ver],#tools.ed.ponto [data-m~=ponto],#tools.ed.linha [data-m~=traco],#tools.ed.poligono [data-m~=traco],#tools.ed [data-m~=ed]{display:flex}
 #edInfo{grid-column:1/-1;align-items:center;gap:8px;font-size:14px;padding:2px 6px 4px}
 #edInfo .sw{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid rgba(255,255,255,.6)}
@@ -215,6 +224,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
 </style>
 </head>
 <body>
+<div id="entrada" style="display:none"><div id="entCaixa"></div></div>
 <div id="loading"><img src="icon-192.png" alt="" style="width:96px;height:96px;border-radius:22px;margin-bottom:14px"><span id="loadTxt">A abrir o mapa…</span></div>
 <div id="map"></div>
 
@@ -270,6 +280,9 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
   <button id="bGps" data-m="ver ed"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>GPS</button>
   <button id="bIr" data-m="ver"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></svg>Ir para…</button>
   <button id="bCaminho" data-m="ver"><svg viewBox="0 0 24 24"><path d="M4 21c3-6 4-9 8-11s5-5 8-8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>Gravar caminho</button>
+  <button id="bDescobrir" data-m="ver" class="soV"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Descobrir</button>
+  <button id="bMeus" data-m="ver" class="soV"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.1 1.2 6L12 16.4 6.6 19.4l1.2-6L3.3 9.3l6.1-.7z"/></svg>Os meus pontos</button>
+  <button id="bMais" data-m="ver" class="soV"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Mais</button>
   <button id="bNova" data-m="ver"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nova camada</button>
   <button id="bAdd" data-m="ver"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5zM2 13l10 5 10-5M2 18l10 5 10-5"/></svg>Camadas</button>
   <button id="bPonto" data-m="ponto"><svg viewBox="0 0 24 24"><path d="M12 22s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>Ponto no GPS</button>
@@ -281,22 +294,22 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
 
 <div id="veu"></div>
 <aside id="painel" aria-label="Camadas">
-  <div class="cab"><header><h2>Camadas</h2><button class="ib" id="bFechaPainel" aria-label="Fechar">✕</button></header>
-  <div id="abas"><button data-v="vMapa" class="on">No mapa</button><button data-v="vBiblio">＋ Biblioteca</button></div></div>
+  <div class="cab"><header><h2 id="painelTit">Camadas</h2><button class="ib" id="bFechaPainel" aria-label="Fechar">✕</button></header>
+  <div id="abas" class="soG"><button data-v="vMapa" class="on">No mapa</button><button data-v="vBiblio">＋ Biblioteca</button></div></div>
   <div class="corpo">
     <div class="vista on" id="vMapa">
       <h3>Fundo</h3>
       <div class="seg" id="fundo"><button data-f="dgt" class="on">Satélite DGT</button><button data-f="sat">Satélite Esri</button><button data-f="mapa">Mapa</button><button data-f="nada">Nenhum</button></div>
-      <h3>No mapa</h3>
-      <div id="lista"></div>
-      <button class="mais" id="bIrBiblio">＋ Acrescentar camadas</button>
+      <h3 class="soG">No mapa</h3>
+      <div id="lista" class="soG"></div>
+      <button class="mais soG" id="bIrBiblio">＋ Acrescentar camadas</button>
       <h3>Sem rede</h3>
       <p class="msg" style="margin-top:0">Guarda neste telemóvel a imagem de satélite da herdade (a do fundo escolhido: DGT ou Esri) (cerca de 2300 imagens, 40 a 70 MB). Fazer com Wi-Fi. As camadas que estão no mapa também ficam guardadas.</p>
       <div class="row"><button id="bSat" class="pri">Guardar satélite para sem rede</button></div>
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (i)</p>
+      <p id="versao">NavPer · versão de 21 dez 2026 (j)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -315,6 +328,10 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
 <script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.min.js"></script>
 <script>
 {
+// App dos visitantes (repositório nav-visita): só navegar, pontos de interesse e pontos pessoais; conta com email e password
+const VISITA = /\/nav-visita(\/|$)/i.test(location.pathname) || /[?&]visita\b/.test(location.search);
+if (VISITA) document.body.classList.add('visita');
+const lsk = k => VISITA && k.startsWith('np_') ? 'nv_' + k.slice(3) : k; // as duas apps estão no mesmo domínio: guardam com prefixos diferentes
 /* ---------- Configuração ---------- */
 // Só para o modo independente (página alojada fora do Apps Script): link /exec da app e a CHAVE do Code.gs.
 const API_URL = 'https://script.google.com/macros/s/AKfycbwQAsMB0PNcyGYnucsIMuQ2xkQhV-UZ40oHvd-mvSDeemrx7VNxJ71uom-Om3KJ3Up3Xg/exec';
@@ -328,8 +345,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt
 const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-6);
 const z2 = n => String(n).padStart(2, '0');
 const agora = () => { const d = new Date(); return `${d.getFullYear()}-${z2(d.getMonth()+1)}-${z2(d.getDate())} ${z2(d.getHours())}:${z2(d.getMinutes())}`; };
-const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const ls = { get(k, d) { try { const v = localStorage.getItem(lsk(k)); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+             set(k, v) { try { localStorage.setItem(lsk(k), JSON.stringify(v)); } catch (e) {} } };
 const R = 6371008.8, rad = x => x * Math.PI / 180;
 function distM(a, b) { // [lat,lng]
   const dLa = rad(b[0]-a[0]), dLo = rad(b[1]-a[1]);
@@ -359,6 +376,7 @@ const TIPO_TXT = {ponto:'pontos', linha:'linhas', poligono:'polígonos'};
 
 /* ---------- Ligação ao servidor ---------- */
 function api(acao, dados) {
+  if (VISITA) return apiVisita(acao, dados);
   const chave = ls.get('np_chave', '');
   const corpo = JSON.stringify(Object.assign({}, dados || {}, {acao, chave}));
   return fetch(API_URL, {method: 'POST', body: corpo, headers: {'Content-Type': 'text/plain;charset=utf-8'}, redirect: 'follow'})
@@ -582,6 +600,7 @@ function estiloDe(c) {
   if (/^Caixas/i.test(n)) return {cor: cor || '#111111', simbolo: 'quadrado'};
   if (/^Collarum/i.test(n)) return {cor: cor || '#f2c200', simbolo: 'losango'};
   if (/Predadores/i.test(n)) return {cor: cor || '#ff5a1f', corPonto: p => ESP_COR[especieDe(p)] || '#ff5a1f', raio: () => 6};
+  if (/^pontos de interesse/i.test(n)) return {cor: cor || '#ffd54f', simbolo: 'losango', rotulo: 'nome'};
   if (/^portas/i.test(n)) return {cor: cor || '#00e5ff', peso: 4};
   if (/^liga[cç][oõ]es.*caminhos/i.test(n)) return {cor: cor || '#ff2d55', peso: 6};
   if (/^caminhos/i.test(n)) return {cor: cor || '#f4e1b5', peso: 2.5};
@@ -649,7 +668,7 @@ function empilhar() { // a ordem da lista "No mapa" (de cima para baixo) é a or
   });
 }
 const ESCONDER = /^(_id|GlobalID.*|OBJECTID.*|esri.*|Shape__.*|Ficheiro_Origem|ficheiro_origem|Creator|Editor|CreationDate|EditDate|longitude|latitude|Longitude|Latitude|centro_lon|centro_lat|criado_por|editado_por|recebido|editado_recebido|pontos_precisao|pontos_tempo)$/;
-const ROT = {nome:'Nome', outros_nomes:'Outros nomes', nota:'Nota', criado:'Criado em', editado:'Alterado em', criado_por_nome:'Criado por', editado_por_nome:'Alterado por', metodo:'Método', precisao:'Precisão média', inicio:'Início'};
+const ROT = {nome:'Nome', descricao:'Descrição', outros_nomes:'Outros nomes', nota:'Nota', criado:'Criado em', editado:'Alterado em', criado_por_nome:'Criado por', editado_por_nome:'Alterado por', metodo:'Método', precisao:'Precisão média', inicio:'Início'};
 function popupHtml(c, f) {
   const p = f.properties || {};
   const tit = p.nome || p.Nome || p.Collarum || (p.Comedouro != null ? 'Comedouro ' + p.Comedouro : '') || p.ID || nomeBonito(c.info);
@@ -664,7 +683,7 @@ map.on('popupopen', e => {
   document.body.classList.add('pop');
   if (map.pm.globalDrawModeEnabled() || emEdicao || tocarPonto || (rec && rec.modo === 'mapa')) { map.closePopup(); return; }
   const l = e.popup._source, el = e.popup.getElement(), ondeLL = e.popup.getLatLng(); if (!el) return;
-  if (!l || !l._cam) { el.onclick = ev => { const a = ev.target.dataset && ev.target.dataset.a; if (a === 'ir' || a === 'origem') { map.closePopup(); a === 'ir' ? irPara(ondeLL) : marcarOrigem(ondeLL); } }; return; }
+  if (!l || !l._cam) { el.onclick = ev => { const a = ev.target.dataset && ev.target.dataset.a; if (a === 'ir' || a === 'origem') { map.closePopup(); a === 'ir' ? irPara(ondeLL) : marcarOrigem(ondeLL); } if (a === 'pguardar') { map.closePopup(); novoPessoal(ondeLL); } }; return; }
   el.onclick = ev => {
     const a = ev.target.dataset && ev.target.dataset.a; if (!a) return;
     map.closePopup();
@@ -686,8 +705,8 @@ function perto(g) {
   return !CENTRO || (Math.abs(c[1] - CENTRO[0]) < LONGE && Math.abs(c[0] - CENTRO[1]) < LONGE);
 }
 let cmod = ls.get('np_cmod', {}); // data (mod) da versão guardada de cada camada
-function guardarCache(id, txt, mod) { try { localStorage.setItem('np_c_' + id, txt); if (mod) { cmod[id] = mod; ls.set('np_cmod', cmod); } } catch (e) { try { localStorage.removeItem('np_c_' + id); delete cmod[id]; ls.set('np_cmod', cmod); } catch (e2) {} } }
-function lerCache(id) { try { return localStorage.getItem('np_c_' + id); } catch (e) { return null; } }
+function guardarCache(id, txt, mod) { try { localStorage.setItem(lsk('np_c_') + id, txt); if (mod) { cmod[id] = mod; ls.set('np_cmod', cmod); } } catch (e) { try { localStorage.removeItem(lsk('np_c_') + id); delete cmod[id]; ls.set('np_cmod', cmod); } catch (e2) {} } }
+function lerCache(id) { try { return localStorage.getItem(lsk('np_c_') + id); } catch (e) { return null; } }
 async function carregarCamada(info, soCache) {
   if (carregadas[info.id]) return carregadas[info.id];
   let txt = null;
@@ -726,7 +745,7 @@ function tirarDoMapa(id) {
   if (ls.get('np_ativa', null) === id) { ls.set('np_ativa', null); barra(); }
   noMapa = noMapa.filter(x => x !== id); ls.set('np_mapa', noMapa);
   const c = carregadas[id]; if (c && c.grupo) map.removeLayer(c.grupo);
-  if (c && !c.info.editavel) { delete carregadas[id]; try { localStorage.removeItem('np_c_' + id); } catch (e) {} }
+  if (c && !c.info.editavel) { delete carregadas[id]; try { localStorage.removeItem(lsk('np_c_') + id); } catch (e) {} }
   else if (c) c.visivel = false;
   listaCamadas();
 }
@@ -917,7 +936,7 @@ function mudarId(velho, novo) {
   fila.forEach(x => { if (x.id === velho) x.id = novo; });
   noMapa = noMapa.map(x => x === velho ? novo : x); ls.set('np_mapa', noMapa);
   Object.keys(ultimaCam).forEach(k => { if (ultimaCam[k] === velho) ultimaCam[k] = novo; }); ls.set('np_ultima', ultimaCam);
-  const t = lerCache(velho); if (t) { guardarCache(novo, t); try { localStorage.removeItem('np_c_' + velho); } catch (e) {} }
+  const t = lerCache(velho); if (t) { guardarCache(novo, t); try { localStorage.removeItem(lsk('np_c_') + velho); } catch (e) {} }
   const tmp = ls.get('np_tmp', []); ls.set('np_tmp', tmp.filter(i => i.id !== velho));
   if (ls.get('np_ativa', null) === velho) ls.set('np_ativa', novo);
 }
@@ -957,7 +976,7 @@ async function carregar(rapido) {
   ls.get('np_tmp', []).forEach(i => { if (!catalogo.some(x => x.id === i.id)) catalogo.push(i); });
   Object.values(carregadas).forEach(c => c.grupo && map.removeLayer(c.grupo));
   Object.keys(carregadas).forEach(k => delete carregadas[k]);
-  if (!noMapa) { if (catalogo.length) { noMapa = catalogo.filter(i => i.papel === 'limite' || i.editavel || /^(caminhos|portas)/i.test(i.nome)).map(i => i.id); ls.set('np_mapa', noMapa); } else noMapa = []; }
+  if (!noMapa) { if (catalogo.length) { noMapa = catalogo.filter(i => VISITA ? (i.papel === 'limite' || /^(caminhos|pontos de interesse)$/i.test(nomeCam(i))) : (i.papel === 'limite' || i.editavel || /^(caminhos|portas)/i.test(i.nome))).map(i => i.id); ls.set('np_mapa', noMapa); } else noMapa = []; }
   noMapa = trocarPorCopias(noMapa); ls.set('np_mapa', noMapa);
   noMapa = noMapa.filter(id => catalogo.some(i => i.id === id));
   listaCamadas();
@@ -1095,6 +1114,7 @@ function nomeRepetido(nome, excepto) {
   return catalogo.some(i => i.editavel && i.id !== excepto && String((carregadas[i.id] && carregadas[i.id].meta.nome) || (i.meta && i.meta.nome) || i.nome).trim().toLowerCase() === n);
 }
 function atualizarConta() {
+  if (VISITA) { document.body.classList.add('sem-criar', 'sem-gravar'); contaVisita(); return; }
   document.body.classList.toggle('sem-criar', !pode.criar());
   document.body.classList.toggle('sem-gravar', !pode.acrescentar());
   const el = $('conta'); if (!el) return;
@@ -1162,7 +1182,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (i)';
+const VERSAO_APP = '21 dez 2026 (j)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1629,7 +1649,7 @@ map.on('click', e => {
   if (emEdicao) return;
   if (tocarPonto) {
     fimTocar();
-    guardarNovo({type: 'Point', coordinates: [+e.latlng.lng.toFixed(7), +e.latlng.lat.toFixed(7)]}, {metodo: 'desenho'});
+    if (VISITA) novoPessoal(e.latlng); else guardarNovo({type: 'Point', coordinates: [+e.latlng.lng.toFixed(7), +e.latlng.lat.toFixed(7)]}, {metodo: 'desenho'});
     return;
   }
   if (rec && rec.modo === 'mapa') {
@@ -2159,7 +2179,7 @@ $('bNavVoz').onclick = () => { navVoz = !navVoz; ls.set('np_voz', navVoz); $('bN
 /* toque longo no mapa: ir para esse sítio */
 map.on('contextmenu', e => {
   if (emEdicao || tocarPonto || rec || map.pm.globalDrawModeEnabled()) return;
-  L.popup({closeButton: true}).setLatLng(e.latlng).setContent('<div class="pb"><button data-a="ir">🧭 Ir para aqui</button><button data-a="origem">📍 Partir daqui</button></div>').openOn(map);
+  L.popup({closeButton: true}).setLatLng(e.latlng).setContent('<div class="pb"><button data-a="ir">🧭 Ir para aqui</button><button data-a="origem">📍 Partir daqui</button></div>' + (VISITA ? '<div class="pb"><button data-a="pguardar">⭐ Guardar este sítio</button></div>' : '')).openOn(map);
 });
 
 
@@ -2196,7 +2216,8 @@ async function destinos() {
   for (const i of catalogo) {
     const n = nomeCam(i);
     if (/^caminhos|^liga|^erros/i.test(n) || i.papel === 'limite' || i.grande) continue;
-    if (!i.editavel && !/^portas/i.test(n)) continue;
+    if (!i.editavel && !/^portas/i.test(n) && !/^pontos de interesse$/i.test(n)) continue;
+    if (VISITA && /^caminhos/i.test(n)) continue;
     let fc; try { fc = await lerFc(i); } catch (e) { continue; }
     const fs = (fc.features || []).filter(f => f && f.geometry);
     if (/^portas/i.test(n)) { const alvos = [].concat(...fs.map(f => amostrar(f.geometry))); if (alvos.length) lst.push({nome: n.replace(/^portas\s*/i, '') || n, sub: 'Linha das portas', alvos, pontas: pontasLinha({type: 'GeometryCollection', geometries: fs.map(f => f.geometry)})}); continue; }
@@ -2208,6 +2229,7 @@ async function destinos() {
       outrosNomes(p).forEach(o => { if (o.toLowerCase() !== principal.toLowerCase()) lst.push({nome: o, sub: `= ${principal}`, alvos}); });
     });
   }
+  if (VISITA) pessoais.forEach(p => lst.push({nome: p.nome, sub: 'O meu ponto', alvos: [[p.lat, p.lng]]}));
   return lst.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
 }
 /* origem escolhida no diálogo: null = a minha localização; {nome, ll} = local ou ponto no mapa */
@@ -2318,7 +2340,7 @@ $('bCentro').onclick = centrar;
 
 /* ---------- Arranque ---------- */
 async function arrancar() {
-  if (!ls.get('np_chave', '')) { $('loading').style.display = 'none'; pedirChave(false); return; }
+  if (VISITA ? !ls.get('np_sessao', '') : !ls.get('np_chave', '')) { $('loading').style.display = 'none'; if (VISITA) mostrarEntrada(); else pedirChave(false); return; }
   const config = () => api('config').then(cfg => { ls.set('np_config', cfg); CENTRO = cfg.centro; SAT_CAIXA = cfg.caixa; EU = cfg.eu || null; ls.set('np_eu', EU); atualizarConta(); });
   // abrir já com o que está guardado neste aparelho; as novidades chegam logo a seguir, em fundo
   const rapido = !!(ls.get('np_eu', null) && ls.get('np_cat', []).length && ls.get('np_config', null));
@@ -2334,8 +2356,215 @@ async function arrancar() {
     centrar();
   }
   const at = ls.get('np_ativa', null); if (at) await porAtiva(at); else barra();
+  if (VISITA) { desenharPessoais(); carregarPessoais(); }
   if (rec) { abrirPainelRec(); if (rec.modo !== 'mapa') ligarGps(); aviso('Percurso retomado', `Havia um percurso a meio com ${rec.pts.length} pontos. Continua a gravar a partir daqui.`); }
 }
+
+/* ================== App dos visitantes (NavPer, nav-visita) ==================
+   Só navegar, ver os pontos de interesse e guardar pontos pessoais. Conta com email e password,
+   criada a partir de um convite pessoal (link com ?convite=…). Tudo passa pelas ações v_ do servidor. */
+let pessoais = VISITA ? ls.get('np_pessoais', []) : [], camPessoais = null;
+function apiVisita(acao, dados) {
+  const mapa = {config: 'v_config', listar: 'v_listar', ler: 'v_ler'};
+  const a = /^v_/.test(acao) ? acao : mapa[acao];
+  if (!a) return Promise.reject(new Error('Não disponível nesta app.'));
+  const corpo = JSON.stringify(Object.assign({}, dados || {}, {acao: a, sessao: ls.get('np_sessao', '')}));
+  return fetch(API_URL, {method: 'POST', body: corpo, headers: {'Content-Type': 'text/plain;charset=utf-8'}, redirect: 'follow'})
+    .then(r => { if (!r.ok) throw new Error('Servidor respondeu ' + r.status); return r.json(); })
+    .then(r => {
+      if (r && r.sessao === false) { ls.set('np_sessao', ''); ls.set('np_eu', null); mostrarEntrada('entrar', 'A sessão terminou. Entre outra vez.'); throw new Error('chave: sessão terminada'); }
+      if (r && r.erro) throw new Error(r.erro);
+      return r;
+    });
+}
+/* ---------- entrar / criar conta / esqueci-me ---------- */
+const conviteURL = () => new URLSearchParams(location.search).get('convite');
+function mostrarEntrada(modo, msg) {
+  $('loading').style.display = 'none';
+  const el = $('entrada'); el.style.display = 'flex';
+  const conv = conviteURL();
+  modo = modo || (conv ? 'convite' : 'entrar');
+  const caixa = $('entCaixa'), erro = t => { $('entErro').className = 'erro'; $('entErro').textContent = t || ''; }, info = t => { $('entErro').className = 'erro info'; $('entErro').textContent = t; };
+  const ocupado = (b, sim) => { b.disabled = sim; b.dataset.t = b.dataset.t || b.textContent; b.textContent = sim ? 'Aguarde…' : b.dataset.t; };
+  const fim = r => { ls.set('np_sessao', r.sessao); ls.set('np_eu', r.eu); EU = r.eu; if (conviteURL()) history.replaceState(null, '', location.pathname); el.style.display = 'none'; $('loading').style.display = 'flex'; arrancar(); };
+  const cab = '<img src="icon-192.png" alt="" style="width:72px;height:72px;border-radius:18px"><h2 style="margin:10px 0 2px">NavPer</h2>';
+  if (modo === 'entrar') {
+    caixa.innerHTML = cab + `<p class="msg">${esc(msg || 'Entre com o email e a password da sua conta.')}</p>
+      <label for="e_email">Email</label><input id="e_email" type="email" autocomplete="username" autocapitalize="off">
+      <label for="e_pw">Password</label><input id="e_pw" type="password" autocomplete="current-password" data-noclear>
+      <p class="erro" id="entErro"></p><button class="pri" id="e_ok" style="width:100%;height:48px">Entrar</button>
+      <p style="text-align:center;margin:14px 0 4px"><button id="e_esq" style="text-decoration:underline;font-weight:400">Esqueci-me da password</button></p>
+      <p class="msg" style="margin-top:14px">Só se entra com convite. Se recebeu um convite por email, abra o link desse email.</p>`;
+    $('e_ok').onclick = async () => {
+      const email = $('e_email').value.trim(), pw = $('e_pw').value; if (!email || !pw) { erro('Escreva o email e a password.'); return; }
+      ocupado($('e_ok'), true); erro('');
+      try { fim(await apiVisita('v_entrar', {email, password: pw})); } catch (e) { erro(e.message); ocupado($('e_ok'), false); }
+    };
+    $('e_pw').onkeydown = e => { if (e.key === 'Enter') $('e_ok').click(); };
+    $('e_esq').onclick = () => mostrarEntrada('esqueci');
+    return;
+  }
+  if (modo === 'esqueci') {
+    caixa.innerHTML = cab + `<p class="msg">Escreva o email da sua conta. Vai receber um código para escolher uma password nova.</p>
+      <label for="e_email">Email</label><input id="e_email" type="email" autocomplete="username" autocapitalize="off">
+      <div id="e_passo2" style="display:none"><label for="e_cod">Código recebido por email</label><input id="e_cod" inputmode="numeric" autocomplete="one-time-code">
+      <label for="e_pw">Password nova (8 caracteres ou mais)</label><input id="e_pw" type="password" autocomplete="new-password" data-noclear></div>
+      <p class="erro" id="entErro"></p><button class="pri" id="e_ok" style="width:100%;height:48px">Enviar código</button>
+      <p style="text-align:center;margin:14px 0 4px"><button id="e_voltar" style="text-decoration:underline;font-weight:400">Voltar</button></p>`;
+    let passo = 1;
+    $('e_voltar').onclick = () => mostrarEntrada('entrar');
+    $('e_ok').onclick = async () => {
+      const email = $('e_email').value.trim(); if (!email) { erro('Escreva o email.'); return; }
+      ocupado($('e_ok'), true); erro('');
+      try {
+        if (passo === 1) { await apiVisita('v_pedirCodigo', {email, fim: 'repor'}); passo = 2; $('e_passo2').style.display = 'block'; $('e_ok').dataset.t = 'Mudar a password'; info('Se este email tiver conta, recebe um código daqui a pouco (veja também o spam).'); ocupado($('e_ok'), false); $('e_cod').focus(); return; }
+        fim(await apiVisita('v_repor', {email, codigo: $('e_cod').value, password: $('e_pw').value}));
+      } catch (e) { erro(e.message); ocupado($('e_ok'), false); }
+    };
+    return;
+  }
+  // convite
+  caixa.innerHTML = cab + '<p class="msg">A verificar o convite…</p>';
+  apiVisita('v_convite', {convite: conv}).then(inv => {
+    caixa.innerHTML = cab + `<p>Olá ${esc(inv.nome || '')}! Foi convidado(a) para a NavPer, a app para andar nos caminhos da herdade e descobrir os seus sítios.</p>
+      <p class="msg">O convite é pessoal: só serve para o email <b>${esc(inv.email)}</b>.</p>
+      <label for="e_email">Email</label><input id="e_email" type="email" autocomplete="username" autocapitalize="off" value="${esc(inv.email)}">
+      <div id="e_passo2" style="display:none"><label for="e_cod">Código recebido por email</label><input id="e_cod" inputmode="numeric" autocomplete="one-time-code">
+      <label for="e_nome">O seu nome</label><input id="e_nome" autocomplete="name" value="${esc(inv.nome || '')}">
+      <label for="e_pw">Escolha uma password (8 caracteres ou mais)</label><input id="e_pw" type="password" autocomplete="new-password" data-noclear></div>
+      <p class="erro" id="entErro"></p><button class="pri" id="e_ok" style="width:100%;height:48px">Enviar código para o email</button>
+      <p style="text-align:center;margin:14px 0 4px"><button id="e_ja" style="text-decoration:underline;font-weight:400">Já tenho conta</button></p>`;
+    let passo = 1;
+    $('e_ja').onclick = () => { history.replaceState(null, '', location.pathname); mostrarEntrada('entrar'); };
+    $('e_ok').onclick = async () => {
+      const email = $('e_email').value.trim(); ocupado($('e_ok'), true); erro('');
+      try {
+        if (passo === 1) { await apiVisita('v_pedirCodigo', {convite: conv, email, fim: 'criar'}); passo = 2; $('e_email').readOnly = true; $('e_passo2').style.display = 'block'; $('e_ok').dataset.t = 'Criar conta'; ocupado($('e_ok'), false); info('Enviámos um código para ' + email + ' (veja também o spam).'); $('e_cod').focus(); return; }
+        fim(await apiVisita('v_criarConta', {convite: conv, email, codigo: $('e_cod').value, nome: $('e_nome').value, password: $('e_pw').value}));
+      } catch (e) { erro(e.message); ocupado($('e_ok'), false); }
+    };
+  }).catch(e => { caixa.innerHTML = cab + `<p class="erro">${esc(e.message)}</p><button class="pri" id="e_ent" style="width:100%;height:48px">Entrar com a minha conta</button>`; $('e_ent').onclick = () => { history.replaceState(null, '', location.pathname); mostrarEntrada('entrar'); }; });
+}
+/* ---------- conta (painel "Mais") ---------- */
+function contaVisita() {
+  const el = $('conta'); if (!el || !EU) return;
+  el.innerHTML = `<h3 style="margin-top:0">A sua conta</h3><p>${esc(EU.nome)}<br><small class="msg">${esc(EU.email || '')}</small></p>
+    <div class="row"><button id="bConvidar" class="pri">Convidar alguém</button><button id="bSairV">Sair</button></div>`;
+  $('bConvidar').onclick = convidarDlg;
+  $('bSairV').onclick = () => confirmar('Sair da conta neste telemóvel?', 'Sair', async () => {
+    try { await apiVisita('v_sair'); } catch (e) {}
+    ls.set('np_sessao', ''); ls.set('np_eu', null); ls.set('np_pessoais', []); pessoais = []; EU = null; fecharPainel(); mostrarEntrada('entrar');
+  });
+}
+function convidarDlg() {
+  const admin = EU && EU.admin;
+  abrirDlg(`<h2>Convidar alguém</h2><p class="msg">${admin ? 'O convite segue logo para o email da pessoa.' : 'O pedido vai para o Gonçalo de Mello. Se ele aprovar, a pessoa recebe o convite por email.'}</p>
+    <label for="f_cnome">Nome</label><input id="f_cnome" name="cnome" autocomplete="off">
+    <label for="f_cemail">Email</label><input id="f_cemail" name="cemail" type="email" autocapitalize="off" autocomplete="off">
+    <label for="f_cjust">Porque deve ser convidada${admin ? ' (opcional)' : ''}</label><textarea id="f_cjust" name="cjust" rows="3"></textarea>
+    <p class="erro" id="cErr"></p>
+    <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">${admin ? 'Enviar convite' : 'Pedir convite'}</button></div>`,
+    (v, fd) => {
+      const p = {nome: String(fd.get('cnome') || '').trim(), email: String(fd.get('cemail') || '').trim(), justificacao: String(fd.get('cjust') || '').trim()};
+      if (!p.nome || !p.email) { $('cErr').textContent = 'Escreva o nome e o email.'; return false; }
+      if (!admin && !p.justificacao) { $('cErr').textContent = 'Explique porque é que esta pessoa deve ser convidada.'; return false; }
+      apiVisita('v_convidar', p).then(r => aviso(r.enviado ? 'Convite enviado' : 'Pedido enviado', r.enviado ? `${esc(p.nome)} vai receber o convite por email.` : `O pedido de convite para ${esc(p.nome)} foi enviado ao Gonçalo de Mello. Recebe um email quando ele decidir.`))
+        .catch(e => aviso('Não consegui', esc(e.message)));
+    });
+}
+/* ---------- pontos de interesse (camada "Pontos de interesse") ---------- */
+const infoPOI = () => catalogo.find(i => /^pontos de interesse$/i.test(nomeCam(i)));
+const descDe = p => p.descricao || p.Descricao || p.descrição || p.nota || '';
+async function abrirDescobrir() {
+  const info = infoPOI();
+  let fs = [];
+  if (info) { try { fs = ((await lerFc(info)).features || []).filter(f => f && f.geometry); } catch (e) { aviso('Sem ligação', 'Não consegui abrir os pontos de interesse. ' + esc(e.message)); return; } }
+  const ll = f => { const a = amostrar(f.geometry); return a[Math.floor(a.length / 2)]; };
+  const aqui = pos ? [pos.lat, pos.lng] : null;
+  const itens = fs.map(f => ({f, ll: ll(f), d: aqui && ll(f) ? distM(aqui, ll(f)) : null})).filter(x => x.ll).sort((a, b) => a.d != null && b.d != null ? a.d - b.d : String(a.f.properties.nome).localeCompare(String(b.f.properties.nome), 'pt'));
+  abrirDlg(`<h2>Descobrir</h2><p class="msg">${itens.length ? 'Pontos de interesse da herdade' + (aqui ? ', do mais perto para o mais longe.' : '.') : 'Ainda não há pontos de interesse no mapa.'}</p>
+    <div id="poiLst" style="max-height:62vh;overflow:auto">${itens.map((x, k) => { const p = x.f.properties || {}, d = descDe(p);
+      return `<div class="poi"><b>${esc(p.nome || 'Ponto ' + (k + 1))}</b>${x.d != null ? `<small> · a ${fmtDist(x.d)}</small>` : ''}
+        ${p.foto ? `<img src="${esc(p.foto)}" alt="" loading="lazy">` : ''}${d ? `<p>${esc(d)}</p>` : ''}
+        <div class="row"><button type="button" data-ver="${k}">Ver no mapa</button><button type="button" class="pri" data-ir="${k}">🧭 Ir para</button></div></div>`; }).join('')}</div>
+    <div class="dlgb"><button value="cancel">Fechar</button></div>`, () => {});
+  $('poiLst').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const x = itens[+(b.dataset.ver ?? b.dataset.ir)]; if (!x) return;
+    dlg.close(); fecharPainel();
+    if (b.dataset.ir != null) { irPara(L.latLng(x.ll[0], x.ll[1]), {alvos: amostrar(x.f.geometry), nome: x.f.properties.nome || 'Ponto de interesse'}); return; }
+    if (info && !noMapa.includes(info.id)) porNoMapa(info.id);
+    map.setView(x.ll, 17);
+    const c = info && carregadas[info.id]; if (c && c.grupo) c.grupo.eachLayer(l => { if (l._ft === x.f) setTimeout(() => l.openPopup(), 300); });
+  };
+}
+/* ---------- os meus pontos (só a própria pessoa os vê) ---------- */
+async function carregarPessoais() {
+  try { pessoais = await apiVisita('v_pessoais'); ls.set('np_pessoais', pessoais); } catch (e) {}
+  desenharPessoais();
+}
+function desenharPessoais() {
+  if (camPessoais) map.removeLayer(camPessoais);
+  camPessoais = L.layerGroup().addTo(map);
+  pessoais.forEach(p => {
+    const m = L.marker([p.lat, p.lng], {icon: iconeDiv('losango', '#c77dff', 14), zIndexOffset: 500});
+    m.bindTooltip(esc(p.nome), {permanent: true, direction: 'right', offset: [6, 0], className: 'rot'});
+    m.bindPopup(() => `<h4>${esc(p.nome)}</h4>${p.descricao ? `<p style="margin:4px 0">${esc(p.descricao)}</p>` : ''}<p class="msg" style="margin:4px 0">O seu ponto (só você o vê)${p.sugerido_em ? ' · sugerido para todos em ' + esc(String(p.sugerido_em).slice(0, 10)) : ''}</p>
+      <div class="pb pb2"><button data-a="ir">🧭 Ir para aqui</button><button data-a="origem">📍 Partir daqui</button></div>
+      <div class="pb"><button data-a="pedit" data-id="${esc(p._id)}">Editar</button>${p.sugerido_em ? '' : `<button data-a="psug" data-id="${esc(p._id)}">Sugerir para todos</button>`}<button data-a="pdel" data-id="${esc(p._id)}" class="dan">Apagar</button></div>`, {maxWidth: 300});
+    m.on('popupopen', ev => { const el = ev.popup.getElement(); if (el) el.addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (!b) return; const q = pessoais.find(x => x._id === b.dataset.id); if (!q) return; map.closePopup();
+      if (b.dataset.a === 'pedit') editarPessoal(q); if (b.dataset.a === 'psug') sugerirPessoal(q); if (b.dataset.a === 'pdel') apagarPessoal(q); }); });
+    m.addTo(camPessoais);
+  });
+}
+function editarPessoal(p, novo) {
+  abrirDlg(`<h2>${novo ? 'Novo ponto' : 'Editar ponto'}</h2><p class="msg">Fica só na sua conta. Depois pode sugeri-lo para o mapa de todos.</p>
+    ${campo('pnome', 'Nome', p.nome || '')}<label for="f_pdesc">Descrição</label><textarea id="f_pdesc" name="pdesc" rows="4">${esc(p.descricao || '')}</textarea>
+    ${novo ? '<label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" name="psug" style="width:22px;height:22px"> Sugerir já para o mapa de todos</label>' : ''}
+    <p class="erro" id="pErr"></p><div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Gravar</button></div>`,
+    (v, fd) => {
+      const q = Object.assign({}, p, {nome: String(fd.get('pnome') || '').trim(), descricao: String(fd.get('pdesc') || '').trim()});
+      if (!q.nome) { $('pErr').textContent = 'Dê um nome ao ponto.'; return false; }
+      const sug = !!fd.get('psug');
+      apiVisita('v_guardarPessoal', {ponto: q}).then(async r => {
+        pessoais = pessoais.filter(x => x._id !== r._id).concat([r]);
+        if (sug) { try { const s = await apiVisita('v_sugerir', {_id: r._id}); pessoais = pessoais.map(x => x._id === s._id ? s : x); } catch (e) {} }
+        ls.set('np_pessoais', pessoais); desenharPessoais(); toast(sug ? 'Ponto gravado e sugerido para todos.' : 'Ponto gravado.');
+      }).catch(e => aviso('Não gravei', 'É preciso rede para gravar pontos. ' + esc(e.message)));
+    });
+}
+function novoPessoal(ll) { editarPessoal({lat: +ll.lat.toFixed(7), lng: +ll.lng.toFixed(7)}, true); }
+function sugerirPessoal(p) {
+  abrirDlg(`<h2>Sugerir "${esc(p.nome)}"</h2><p class="msg">A sugestão segue, uma vez por mês, para o Gonçalo de Mello e o João Costa. Se acharem que se justifica, o ponto passa a aparecer no mapa de todos.</p>
+    <label for="f_scom">Porque vale a pena (opcional)</label><textarea id="f_scom" name="scom" rows="3"></textarea>
+    <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Sugerir</button></div>`,
+    (v, fd) => { apiVisita('v_sugerir', {_id: p._id, comentario: String(fd.get('scom') || '').trim()}).then(s => { pessoais = pessoais.map(x => x._id === s._id ? s : x); ls.set('np_pessoais', pessoais); desenharPessoais(); toast('Sugestão enviada. Obrigado!'); }).catch(e => aviso('Não consegui', esc(e.message))); });
+}
+function apagarPessoal(p) {
+  confirmar(`Apagar o ponto "${p.nome}"?`, 'Apagar', () => apiVisita('v_apagarPessoal', {_id: p._id}).then(() => { pessoais = pessoais.filter(x => x._id !== p._id); ls.set('np_pessoais', pessoais); desenharPessoais(); }).catch(e => aviso('Não apaguei', esc(e.message))));
+}
+function abrirMeus() {
+  abrirDlg(`<h2>Os meus pontos</h2><p class="msg">Sítios que quer guardar. Só você os vê; pode sugeri-los para o mapa de todos.</p>
+    <div class="row"><button type="button" id="mGps" class="pri">📍 Onde estou</button><button type="button" id="mToque">👆 Tocar no mapa</button></div>
+    <div id="mLst" style="max-height:50vh;overflow:auto;margin-top:10px">${pessoais.length ? pessoais.map(p => `<div class="poi"><b>${esc(p.nome)}</b>${p.sugerido_em ? '<small> · sugerido</small>' : ''}${p.descricao ? `<p>${esc(p.descricao)}</p>` : ''}
+      <div class="row"><button type="button" data-a="ver" data-id="${esc(p._id)}">Ver</button><button type="button" data-a="ir" data-id="${esc(p._id)}">🧭 Ir</button><button type="button" data-a="edit" data-id="${esc(p._id)}">Editar</button>${p.sugerido_em ? '' : `<button type="button" data-a="sug" data-id="${esc(p._id)}">Sugerir</button>`}<button type="button" data-a="del" data-id="${esc(p._id)}" class="dan">✕</button></div></div>`).join('') : '<p class="msg">Ainda não tem pontos. Também pode fazer um toque longo no mapa e escolher "Guardar este sítio".</p>'}</div>
+    <div class="dlgb"><button value="cancel">Fechar</button></div>`, () => {});
+  $('mGps').onclick = () => { dlg.close(); if (pos && Date.now() - pos.t < 15000) novoPessoal(L.latLng(pos.lat, pos.lng)); else { toast('À espera do GPS…'); ligarGps(() => { if (pos) novoPessoal(L.latLng(pos.lat, pos.lng)); }); } };
+  $('mToque').onclick = () => { dlg.close(); tocarPonto = true; $('dicaTxt').textContent = 'Toque no mapa onde fica o sítio.'; $('dica').style.display = 'flex'; document.body.classList.add('tocar'); };
+  $('mLst').onclick = e => {
+    const b = e.target.closest('button[data-id]'); if (!b) return; const p = pessoais.find(x => x._id === b.dataset.id); if (!p) return; dlg.close();
+    if (b.dataset.a === 'ver') { map.setView([p.lat, p.lng], 17); }
+    if (b.dataset.a === 'ir') irPara(L.latLng(p.lat, p.lng), {nome: p.nome});
+    if (b.dataset.a === 'edit') editarPessoal(p);
+    if (b.dataset.a === 'sug') sugerirPessoal(p);
+    if (b.dataset.a === 'del') apagarPessoal(p);
+  };
+}
+if (VISITA) {
+  $('bDescobrir').onclick = abrirDescobrir; $('bMeus').onclick = abrirMeus; $('bMais').onclick = () => abrirPainel('vMapa');
+  $('painelTit').textContent = 'NavPer';
+}
+
 arrancar();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
