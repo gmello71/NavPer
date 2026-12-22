@@ -315,7 +315,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 22 dez 2026 (c)</p>
+      <p id="versao">NavPer · versão de 22 dez 2026 (d)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -1304,7 +1304,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '22 dez 2026 (c)';
+const VERSAO_APP = '22 dez 2026 (d)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1818,11 +1818,10 @@ const infoGravados = () => catalogo.find(i => i.editavel && nomeCam(i).toLowerCa
 $('bCaminho').onclick = () => {
   if (rec) { abrirPainelRec(); return; }
   if (!pode.acrescentar() || (!infoGravados() && !pode.criar())) { aviso('Sem licença', `Para gravar caminhos é preciso poder acrescentar elementos à camada "${NOME_GRAV}".`); return; }
-  abrirDlg(`<h2>Gravar caminho</h2><p class="msg">A app vai gravando por onde passa (um ponto a cada 4 m, só com GPS bom). Mantenha o ecrã ligado e a app aberta. No fim toque em Terminar: o percurso fica na camada "${esc(NOME_GRAV)}", para depois juntar aos caminhos.</p>
-    <label for="f_meio">Vai</label><select id="f_meio" name="meio"><option value="carro">de carro</option><option value="a pé">a pé</option><option value="mota">de mota / moto-4</option></select>
+  abrirDlg(`<h2>Gravar caminho</h2><p class="msg">Grave de carro. A app vai gravando por onde passa (um ponto a cada 4 m, só com GPS bom). Mantenha o ecrã ligado e a app aberta. No fim toque em Terminar: o percurso fica na camada "${esc(NOME_GRAV)}", para depois juntar aos caminhos.</p>
     ${podePrinc() ? '<label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" name="principal" style="width:22px;height:22px"> É um caminho principal (estrada melhor, a preferir nos percursos)</label>' : ''}
     <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Começar</button></div>`,
-    (v, fd) => { iniciarRec('linha'); rec.caminho = true; rec.meio = fd.get('meio'); rec.principal = !!fd.get('principal'); ls.set('np_rec', rec); abrirPainelRec(); });
+    (v, fd) => { iniciarRec('linha'); rec.caminho = true; rec.meio = 'carro'; rec.principal = !!fd.get('principal'); ls.set('np_rec', rec); abrirPainelRec(); });
 };
 async function guardarCaminhoGravado(geom, prec) {
   const r = rec, n = r.pts.length, t0 = r.pts[0][3], t1 = r.pts[n - 1][3];
