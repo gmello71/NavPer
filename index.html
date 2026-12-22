@@ -311,7 +311,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 21 dez 2026 (u)</p>
+      <p id="versao">NavPer · versão de 22 dez 2026 (a)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -680,6 +680,11 @@ function popupHtml(c, f, daForma) {
   const linhas = Object.keys(p).filter(k => !ESCONDER.test(k) && k !== 'nome' && k !== 'foto' && p[k] !== null && p[k] !== '' && p[k] !== false).map(k => `<tr><td>${esc(ROT[k] || k.replace(/_/g, ' '))}</td><td>${esc(p[k])}</td></tr>`).join('');
   const gm = temForma ? p.forma : f.geometry, med = medidas(gm);
   const foto = /^https?:\/\//i.test(String(p.foto || '')) ? `<img src="${esc(p.foto)}" alt="" loading="lazy" style="display:block;width:100%;height:170px;object-fit:cover;border-radius:8px;margin:4px 0 8px">` : '';
+  if (VISITA) { // visitantes: só nome, fotografia, descrição, área e navegação (nada sobre quem criou ou alterou)
+    const fs = (c.fc && c.fc.features) || [], nm = nomeElem(c.info, p, Math.max(0, fs.indexOf(f)), fs.length), d = String(descDe(p) || '').trim();
+    return `<h4>${esc(nm)}</h4>${foto}${d ? `<p style="margin:4px 0 8px;white-space:pre-line;line-height:1.4">${esc(d)}</p>` : ''}${med ? `<p style="margin:0 0 8px">${gm.type.includes('Polygon') ? 'Área' : 'Comprimento'}: <b>${med}</b></p>` : ''}` +
+      `<div class="pb pb2"><button data-a="ir">🧭 Ir para aqui</button><button data-a="origem">📍 Partir daqui</button></div>`;
+  }
   return `<h4>${esc(tit)}</h4>${foto}<table>${med ? `<tr><td>${gm.type.includes('Polygon') ? 'Área' : 'Comprimento'}</td><td><b>${med}</b></td></tr>` : ''}<tr><td>Camada</td><td>${esc(nomeBonito(c.info))}</td></tr>${linhas}</table>` +
     `<div class="pb pb2"><button data-a="ir">🧭 Ir para aqui</button><button data-a="origem">📍 Partir daqui</button></div><div class="pb pb2"><button data-a="estilo">Cor e estilo da camada</button></div>` +
     (c.info.editavel && pode.elemento(c, f) ? `<div class="pb"><button data-a="edit">Editar dados</button><button data-a="forma">${f.geometry.type === 'Point' ? 'Mudar o ponto' : 'Mudar forma'}</button><button data-a="del" class="dan">Apagar</button></div>` +
@@ -1243,7 +1248,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '21 dez 2026 (u)';
+const VERSAO_APP = '22 dez 2026 (a)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
