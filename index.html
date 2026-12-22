@@ -311,7 +311,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 22 dez 2026 (a)</p>
+      <p id="versao">NavPer · versão de 22 dez 2026 (b)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -1248,7 +1248,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '22 dez 2026 (a)';
+const VERSAO_APP = '22 dez 2026 (b)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1601,26 +1601,46 @@ let gpsId = null, pos = null, seguir = false, meMk = null, meCirc = null, wake =
 function ligarGps(cb) {
   if (!navigator.geolocation) { aviso('Sem GPS', 'Este navegador não dá a localização.'); return; }
   if (gpsId !== null) { cb && cb(); return; }
-  let primeiro = true;
+  gpsPrimeiro = true; gpsCb = cb || null; avisouAprox = false;
+  vigiarGps();
+  $('bGps').classList.add('on'); seguir = true;
+}
+let gpsPrimeiro = true, gpsCb = null, gpsUlt = 0, gpsIni = 0, avisouAprox = false;
+/* pede as posições ao telemóvel; pode chamar-se outra vez se o GPS parar (o iPhone suspende-o com o ecrã apagado ou noutra app) */
+function vigiarGps() {
+  if (gpsId !== null) navigator.geolocation.clearWatch(gpsId);
+  gpsIni = Date.now();
   gpsId = navigator.geolocation.watchPosition(p => {
+    gpsUlt = Date.now(); const primeiro = gpsPrimeiro;
     pos = {lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: p.timestamp};
     const ll = [pos.lat, pos.lng];
     if (!meMk) { meMk = L.marker(ll, {icon: L.divIcon({className:'', html:'<div class="me"></div>', iconSize:[18,18], iconAnchor:[9,9]}), interactive:false, zIndexOffset:1000}).addTo(map); meCirc = L.circle(ll, {radius: pos.acc, color:'#1e88ff', weight:1, fillOpacity:.12, interactive:false}).addTo(map); }
     else { meMk.setLatLng(ll); meCirc.setLatLng(ll).setRadius(pos.acc); }
-    $('gpsinfo').style.display = 'block'; $('gpsinfo').textContent = `GPS ±${Math.round(pos.acc)} m`;
+    textoGps();
+    if (pos.acc > 500 && !avisouAprox) { avisouAprox = true; aviso('Localização aproximada', `O telemóvel só está a dar uma localização aproximada (±${fmtM(pos.acc)}), e assim o ponto não acompanha o andar. No iPhone: Definições → Privacidade e segurança → Serviços de localização → Safari (ou o navegador que usa) → ligue "Localização exata".`); }
     if (seguir || primeiro) map.setView(ll, primeiro ? Math.max(map.getZoom(), 17) : map.getZoom(), {animate: !primeiro});
-    if (primeiro) { primeiro = false; cb && cb(); }
+    if (primeiro) { gpsPrimeiro = false; const f = gpsCb; gpsCb = null; f && f(); }
     novaPosicao();
     if (nav) navAtualizar();
   }, err => {
     if (err.code === 1) { aviso('GPS', 'A localização está bloqueada. Autorize a localização para este site nas definições do navegador e volte a abrir a app.'); pararGps(); return; }
     $('gpsinfo').style.display = 'block'; $('gpsinfo').textContent = 'GPS sem sinal…';
   }, {enableHighAccuracy: true, maximumAge: 0});
-  $('bGps').classList.add('on'); seguir = true;
 }
+function textoGps() {
+  const el = $('gpsinfo'); el.style.display = 'block';
+  const parado = Math.round((Date.now() - gpsUlt) / 1000);
+  el.textContent = !gpsUlt || !pos ? 'À espera do GPS…' : parado > 20 ? `GPS sem novidades há ${parado} s` : `GPS ±${Math.round(pos.acc)} m` + (rec && rec.modo === 'auto' && !rec.pausa && pos.acc > MAX_ACC ? ' · fraco, não grava' : '');
+}
+setInterval(() => {
+  if (gpsId === null || document.visibilityState !== 'visible') return;
+  textoGps();
+  if (Date.now() - Math.max(gpsUlt, gpsIni) > 15000) vigiarGps();
+}, 3000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && gpsId !== null) vigiarGps(); });
 function pararGps() {
   if (gpsId !== null) navigator.geolocation.clearWatch(gpsId);
-  gpsId = null; seguir = false; $('bGps').classList.remove('on'); $('gpsinfo').style.display = 'none';
+  gpsId = null; gpsUlt = 0; seguir = false; $('bGps').classList.remove('on'); $('gpsinfo').style.display = 'none';
   if (meMk) { map.removeLayer(meMk); map.removeLayer(meCirc); meMk = meCirc = null; }
 }
 map.on('dragstart', () => { if (seguir) { seguir = false; $('bGps').classList.remove('on'); $('bGps').classList.add('meio'); } });
