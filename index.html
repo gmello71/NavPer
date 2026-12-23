@@ -315,7 +315,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p id="satEstado" class="msg"></p>
       <div class="row" style="margin-top:12px"><button id="bRecarregar">Recarregar</button></div>
       <div id="conta"></div>
-      <p id="versao">NavPer · versão de 22 dez 2026 (d)</p>
+      <p id="versao">NavPer · versão de 22 dez 2026 (e)</p>
     </div>
     <div class="vista" id="vBiblio">
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
@@ -747,7 +747,7 @@ async function carregarCamada(info, soCache) {
   if (carregadas[info.id]) return carregadas[info.id];
   let txt = null;
   // se a versão guardada neste aparelho é a mesma da Drive (ou se estamos a abrir depressa), não vai à rede
-  if (soCache || (info.mod && cmod[info.id] === info.mod)) txt = lerCache(info.id);
+  if (soCache || (info.mod && cmod[info.id] >= info.mod)) txt = lerCache(info.id);
   if (!txt) {
     try { const r = await api('ler', {id: info.id}); txt = r.conteudo; guardarCache(info.id, txt, r.mod || info.mod); }
     catch (e) { txt = lerCache(info.id); if (!txt) throw e; }
@@ -951,8 +951,8 @@ async function enviar() {
         continue;
       }
       if (novo) mudarId(it.id, r.id);
+      if (juntou && c) c.porLer = true; // falta ler as linhas dos outros
       receber(r);
-      if (juntou && c) c.info.mod = 1; // falta ler as linhas dos outros: a próxima atualização vai buscá-las
       fila.splice(fila.indexOf(it), 1);
       fila = fila.filter(x => x.env || x.up.length || x.del.length || x.meta);
       guardarFila(); ultimoErro = '';
@@ -964,9 +964,11 @@ async function enviar() {
 function receber(r) { // aplica o que o servidor devolveu: autor e datas, nome final, recusas
   const c = carregadas[r.id]; if (!c) return;
   if (r.meta) { c.meta = Object.assign({}, c.meta, r.meta); c.info.meta = c.meta; c.info.nome = c.meta.nome; }
-  if (r.mod) c.info.mod = r.mod;
   const pend = new Set(); fila.forEach(x => { if (x.id === r.id && !x.env) { x.up.forEach(f => pend.add(f.properties._id)); x.del.forEach(i => pend.add(i)); } });
   (r.up || []).forEach(f => { if (pend.has(f.properties._id)) return; const k = c.fc.features.findIndex(x => x.properties._id === f.properties._id); if (k >= 0) c.fc.features[k] = f; });
+  // se na Drive há mais (ou menos) elementos do que aqui, outra pessoa também gravou: a próxima atualização lê a camada de novo
+  if (r.n != null && !pend.size && r.n !== c.fc.features.length) c.porLer = true;
+  if (c.porLer) { c.info.mod = 1; delete cmod[r.id]; ls.set('np_cmod', cmod); } else if (r.mod) c.info.mod = r.mod;
   const rec = (r.recusados || []).filter(x => x !== 'meta');
   if (rec.length) {
     rec.forEach(id => { const srv = (r.repor || []).find(f => f.properties._id === id), k = c.fc.features.findIndex(x => x.properties._id === id);
@@ -1304,7 +1306,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '22 dez 2026 (d)';
+const VERSAO_APP = '22 dez 2026 (e)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -2081,12 +2083,29 @@ const nomeCam = i => ((i.meta && i.meta.nome) || i.nome || '');
 const infoCaminhos = () => catalogo.find(i => /^caminhos$/i.test(nomeCam(i)) && !i.editavel) || catalogo.find(i => /^caminhos$/i.test(nomeCam(i)));
 const infoPrincipais = () => catalogo.find(i => nomeCam(i).toLowerCase() === NOME_PRINC.toLowerCase());
 const infoLigacoes = () => catalogo.find(i => /^liga[cç][oõ]es.*caminhos/i.test(nomeCam(i)));
-async function lerFc(info) {
+/* leitura das camadas para as procuras (Ir para…, Descobrir): primeiro o que já está no aparelho; o que falta vem em paralelo */
+const memFc = {}, aLer = {};
+const emDia = (info, mod) => !info.mod || !mod ? info.mod === mod : mod >= info.mod; // a guardada pode ser mais recente do que a lista
+function fcGuardada(info, soEmDia) {
   const c = carregadas[info.id]; if (c) return c.fc;
-  let txt = (info.mod && cmod[info.id] === info.mod) ? lerCache(info.id) : null;
-  if (!txt) { try { const r = await api('ler', {id: info.id}); txt = r.conteudo; guardarCache(info.id, txt, r.mod || info.mod); } catch (e) { txt = lerCache(info.id); if (!txt) throw e; } }
-  return JSON.parse(txt);
+  const m = memFc[info.id]; if (m && (!soEmDia || emDia(info, m.mod))) return m.fc;
+  if (soEmDia && !(info.mod && emDia(info, cmod[info.id]))) return null;
+  const t = lerCache(info.id); if (!t) return null;
+  try { const fc = JSON.parse(t); memFc[info.id] = {mod: cmod[info.id], fc}; return fc; } catch (e) { return null; }
 }
+function lerFc(info) {
+  const g = fcGuardada(info, true); if (g) return Promise.resolve(g);
+  if (aLer[info.id]) return aLer[info.id];
+  return aLer[info.id] = api('ler', {id: info.id}).then(r => { const fc = JSON.parse(r.conteudo), mod = r.mod || info.mod; memFc[info.id] = {mod, fc}; guardarCache(info.id, r.conteudo, mod); return fc; })
+    .catch(e => { const v = fcGuardada(info); if (v) return v; throw e; })
+    .finally(() => { delete aLer[info.id]; });
+}
+async function lerVarias(infos, aCada) { // até 5 ao mesmo tempo
+  const falta = infos.filter(i => !fcGuardada(i, true)); let k = 0;
+  const um = async () => { while (k < falta.length) { const i = falta[k++]; try { await lerFc(i); } catch (e) {} aCada && aCada(); } };
+  await Promise.all([0, 1, 2, 3, 4].map(um));
+}
+const preparar = () => setTimeout(() => lerVarias(fontesDest()), 1500); // ao abrir a app, deixa os locais prontos
 async function redeCaminhos() {
   const info = infoCaminhos(); if (!info) return null;
   const lig = infoLigacoes();
@@ -2373,14 +2392,15 @@ const catDe = i => { const n = nomeCam(i), c = i.meta && i.meta.categoria; retur
 const nomeElem = (i, p, k, total) => { const n = nomeCam(i), nm = [p.nome, p.Nome, p.name].find(v => v != null && String(v).trim() !== ''); if (nm) return String(nm);
   const cp = i.meta && i.meta.estilo && i.meta.estilo.campo; if (cp && p[cp] != null && String(p[cp]).trim() !== '') return n.replace(/s$/i, '') + ' ' + p[cp];
   return total === 1 ? n : `${n} ${k + 1}`; };
-async function destinos() {
+function fontesDest() { return catalogo.filter(i => { const n = nomeCam(i);
+  if (/^caminhos|^liga|^erros/i.test(n) || i.papel === 'limite' || i.grande) return false;
+  return VISITA ? publicaV(i) : (i.editavel || /^portas/i.test(n) || /^pontos de interesse$/i.test(n)); }); }
+function destinos() { // com o que já está no aparelho
   const lst = [];
-  for (const i of catalogo) {
+  for (const i of fontesDest()) {
     const n = nomeCam(i);
-    if (/^caminhos|^liga|^erros/i.test(n) || i.papel === 'limite' || i.grande) continue;
-    if (VISITA ? !publicaV(i) : (!i.editavel && !/^portas/i.test(n) && !/^pontos de interesse$/i.test(n))) continue;
     const cat = catDe(i) === n ? '' : catDe(i);
-    let fc; try { fc = await lerFc(i); } catch (e) { continue; }
+    const fc = fcGuardada(i); if (!fc) continue;
     const fs = (fc.features || []).filter(f => f && f.geometry);
     if (/^portas/i.test(n)) { const alvos = [].concat(...fs.map(f => amostrar(f.geometry))); if (alvos.length) lst.push({nome: n.replace(/^portas\s*/i, '') || n, sub: 'Linha das portas', alvos, pontas: pontasLinha({type: 'GeometryCollection', geometries: fs.map(f => f.geometry)})}); continue; }
     fs.forEach((f, k) => {
@@ -2417,7 +2437,9 @@ async function abrirIrPara(qInicial) {
     <button type="button" class="dest" id="bParaMapa" style="margin-left:46px;width:calc(100% - 46px)">👆 Escolher o destino no mapa</button>
     <div id="listaDest" style="margin-top:8px">A carregar…</div>
     <div class="dlgb"><button value="cancel">Fechar</button></div>`, () => { if (primeiro) escolher(primeiro); return false; });
+  let aCarregarD = true; const cx = $('listaDest');
   const desenhar = () => {
+    if (!cx.isConnected) return;
     const q = semAcentos($('f_dest').value).trim(), palavras = q.split(/\s+/).filter(Boolean);
     const v = lst.filter(d => { const t = semAcentos(d.nome + ' ' + d.sub); return palavras.every(p => t.includes(p)); });
     v.sort((x, y) => (semAcentos(y.nome).startsWith(q) ? 1 : 0) - (semAcentos(x.nome).startsWith(q) ? 1 : 0));
@@ -2426,7 +2448,7 @@ async function abrirIrPara(qInicial) {
     const aqui = origemDlg ? origemDlg.ll : pos ? [pos.lat, pos.lng] : null;
     const dist = d => { if (!aqui || modo === 'de') return ''; let m = Infinity; d.alvos.forEach(a => { const x = map.distance(aqui, a); if (x < m) m = x; }); return ' · a ' + fmtDist(m) + ' em linha reta'; };
     $('listaDest').innerHTML = (modo === 'de' ? '<p style="opacity:.8;margin:0 0 6px">Escolha o local de partida:</p>' : '') + (v.length ? v.slice(0, 40).map(d => `<button type="button" class="dest" data-i="${lst.indexOf(d)}"><b>${esc(d.nome)}</b><br><small style="opacity:.7">${esc(d.sub)}${dist(d)}</small></button>`).join('')
-      : `<p style="opacity:.75">${lst.length ? 'Nenhum local com esse nome.' : 'Ainda não há locais. Crie uma camada de pontos (por exemplo "Locais") e dê um nome a cada ponto.'}</p>`);
+      : `<p style="opacity:.75">${aCarregarD ? 'A carregar os locais…' : lst.length ? 'Nenhum local com esse nome.' : 'Ainda não há locais. Crie uma camada de pontos (por exemplo "Locais") e dê um nome a cada ponto.'}</p>`);
   };
   $('bDe').onclick = () => { const o = $('deOpc'); o.style.display = o.style.display === 'none' ? 'block' : 'none'; };
   $('deOpc').onclick = ev => { const b = ev.target.closest('[data-de]'); if (!b) return; const k = b.dataset.de; $('deOpc').style.display = 'none';
@@ -2437,9 +2459,10 @@ async function abrirIrPara(qInicial) {
   $('f_dest').addEventListener('input', desenhar);
   $('f_dest').addEventListener('keydown', ev => { if (ev.key !== 'Enter') return; ev.preventDefault(); if (primeiro) escolher(primeiro); });
   $('listaDest').onclick = ev => { const b = ev.target.closest('.dest'); if (!b) return; escolher(lst[+b.dataset.i]); };
-  try { lst = await destinos(); } catch (e) { $('listaDest').textContent = 'Não consegui ler os locais.'; return; }
   if (qInicial) $('f_dest').value = qInicial;
-  desenhar();
+  lst = destinos(); desenhar();
+  await lerVarias(fontesDest(), () => { if (cx.isConnected) { lst = destinos(); desenhar(); } });
+  aCarregarD = false; if (cx.isConnected) { lst = destinos(); desenhar(); }
 }
 $('bIr').onclick = () => abrirIrPara();
 map.on('preclick', e => {
@@ -2511,12 +2534,12 @@ async function arrancar() {
     atualizarConta();
     await carregar(true);
     centrar();
-    setTimeout(async () => { try { await config(); } catch (e) { if (/chave/i.test(e.message || '')) return; } enviar(); atualizar(true); }, 300);
+    setTimeout(async () => { try { await config(); } catch (e) { if (/chave/i.test(e.message || '')) return; } enviar(); await atualizar(true); preparar(); }, 300);
   } else {
     try { await config(); } catch (e) { if (/chave/i.test(e.message || '')) return; }
     atualizarConta();
     await carregar();
-    centrar();
+    centrar(); preparar();
   }
   const at = ls.get('np_ativa', null); if (at) await porAtiva(at); else barra();
   if (VISITA) { desenharPessoais(); carregarPessoais(); }
@@ -2643,9 +2666,10 @@ const infoPOI = () => catalogo.find(i => /^pontos de interesse$/i.test(nomeCam(i
 const descDe = p => p.descricao || p.Descricao || p.descrição || p.nota || '';
 async function abrirDescobrir() {
   const fontes = catalogo.filter(i => publicaV(i) && i.papel !== 'limite' && !/^caminhos/i.test(i.nome || '') && !/^caminhos/i.test(nomeCam(i)));
-  const itens = [];
+  let itens = [], cats = [], aCarregarL = true, escolheu = false;
+  const montar = () => { itens = [];
   for (const info of fontes) {
-    let fc; try { fc = await lerFc(info); } catch (e) { continue; }
+    const fc = fcGuardada(info); if (!fc) continue;
     const n = nomeCam(info), cat = catDe(info);
     const fs = (fc.features || []).filter(f => f && f.geometry);
     if (/^portas/i.test(n)) { const a = [].concat(...fs.map(f => amostrar(f.geometry))); if (a.length) itens.push({f: null, info, cat, nome: n.replace(/^portas\s*/i, '') || n, outros: [], desc: 'Linha de portas', alvos: a, ll: a[Math.floor(a.length / 2)], pontas: pontasLinha({type: 'GeometryCollection', geometries: fs.map(f => f.geometry)})}); continue; }
@@ -2658,13 +2682,19 @@ async function abrirDescobrir() {
   const aqui = pos ? [pos.lat, pos.lng] : null;
   itens.forEach(x => { x.d = aqui ? distM(aqui, x.ll) : null; });
   const ORD = ['Pontos de interesse', 'Montes', 'Comedouros', 'Portas', 'Barragens'], ord = c => { const k = ORD.indexOf(c); return k < 0 ? 99 : k; };
-  const cats = [...new Set(itens.map(x => x.cat))].sort((a, b) => ord(a) - ord(b) || a.localeCompare(b, 'pt'));
-  let catSel = cats.includes('Pontos de interesse') ? 'Pontos de interesse' : 'Todos', vis = [];
+  cats = [...new Set(itens.map(x => x.cat))].sort((a, b) => ord(a) - ord(b) || a.localeCompare(b, 'pt'));
+  if (!escolheu) catSel = cats.includes('Pontos de interesse') ? 'Pontos de interesse' : 'Todos';
+  };
+  let catSel = 'Todos', vis = [];
+  montar();
   abrirDlg(`<h2>Descobrir</h2><input id="f_dq2" type="search" placeholder="Procurar por nome" autocomplete="off" style="width:100%">
-    <div id="dCats" class="chips">${['Todos'].concat(cats).map(c => `<button type="button" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div id="dCats" class="chips"></div><p id="dEst" class="msg" style="margin:0 0 6px;display:none">A carregar mais locais…</p>
     <div id="poiLst" style="max-height:56vh;overflow:auto"></div>
     <div class="dlgb"><button value="cancel">Fechar</button></div>`, () => {});
+  const caixaL = $('poiLst');
   const desenharL = () => {
+    $('dCats').innerHTML = ['Todos'].concat(cats).map(c => `<button type="button" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+    $('dEst').style.display = aCarregarL && itens.length ? '' : 'none';
     const q = semAcentos($('f_dq2').value).trim(), pal = q.split(/\s+/).filter(Boolean);
     document.querySelectorAll('#dCats button').forEach(b => b.classList.toggle('on', !q && b.dataset.c === catSel));
     vis = itens.filter(x => (q || catSel === 'Todos' || x.cat === catSel) && pal.every(w => semAcentos([x.nome, x.outros.join(' '), x.cat, x.desc].join(' ')).includes(w)))
@@ -2672,9 +2702,9 @@ async function abrirDescobrir() {
     $('poiLst').innerHTML = vis.length ? vis.map((x, k) => `<div class="poi"><b>${esc(x.nome)}</b>${x.d != null ? `<small> · a ${fmtDist(x.d)}</small>` : ''}<br><small class="msg">${esc(x.cat)}${x.outros.length ? ' · também: ' + esc(x.outros.join(', ')) : ''}</small>
         ${x.foto ? `<img src="${esc(x.foto)}" alt="" loading="lazy">` : ''}${x.desc ? `<p>${esc(x.desc)}</p>` : ''}
         <div class="row"><button type="button" data-ver="${k}">Ver no mapa</button><button type="button" class="pri" data-ir="${k}">🧭 Ir para</button></div></div>`).join('')
-      : `<p class="msg">${itens.length ? 'Nada encontrado.' : 'Ainda não há locais no mapa.'}</p>`;
+      : `<p class="msg">${itens.length ? 'Nada encontrado.' : aCarregarL ? 'A carregar os locais…' : navigator.onLine ? 'Ainda não há locais no mapa.' : 'Sem rede. Abra uma vez com rede para guardar os locais neste aparelho.'}</p>`;
   };
-  $('dCats').onclick = e => { const b = e.target.closest('button[data-c]'); if (!b) return; catSel = b.dataset.c; $('f_dq2').value = ''; $('f_dq2').dispatchEvent(new Event('input')); };
+  $('dCats').onclick = e => { const b = e.target.closest('button[data-c]'); if (!b) return; escolheu = true; catSel = b.dataset.c; $('f_dq2').value = ''; $('f_dq2').dispatchEvent(new Event('input')); };
   $('f_dq2').addEventListener('input', desenharL);
   $('f_dq2').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
   $('poiLst').onclick = e => {
@@ -2687,7 +2717,12 @@ async function abrirDescobrir() {
     const fo = x.f && x.f.properties && x.f.properties.forma; if (fo && fo.type) { try { map.fitBounds(L.geoJSON(fo).getBounds().extend(L.latLng(x.ll[0], x.ll[1])), {maxZoom: 18, padding: [40, 40]}); } catch (e) { map.setView(x.ll, 17); } } else map.setView(x.ll, 17);
     const c = carregadas[x.info.id]; if (c && c.grupo) c.grupo.eachLayer(l => { if (x.f && l._ft === x.f) setTimeout(() => l.openPopup(), 300); });
   };
+  aCarregarL = fontes.some(i => !fcGuardada(i, true));
   desenharL();
+  if (!aCarregarL) return;
+  const novo = () => { if (!caixaL.isConnected) return; const y = caixaL.scrollTop; montar(); desenharL(); caixaL.scrollTop = y; };
+  await lerVarias(fontes, novo);
+  aCarregarL = false; novo();
 }
 /* ---------- os meus pontos (só a própria pessoa os vê) ---------- */
 async function carregarPessoais() {
