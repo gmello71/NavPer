@@ -325,8 +325,8 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
       <p class="msg" style="margin-top:0">Toque numa camada para a pôr no mapa; toque outra vez para a tirar.</p>
       <input id="procura" type="search" placeholder="Procurar camada (ex.: julho 2025)" autocomplete="off">
       <div id="biblio"></div>
-      <div id="driveBox" style="display:none;margin-top:14px"><button id="bDrive" type="button" style="width:100%">🔎 Procurar camadas na Drive…</button>
-        <p class="msg" style="margin-top:6px">Para importar uma camada GeoJSON de qualquer pasta da sua Drive.</p></div>
+      <div id="driveBox" style="display:none;margin-top:14px"><button id="bDrive" type="button" style="width:100%">＋ Acrescentar camadas do GIS…</button>
+        <p class="msg" style="margin-top:6px">Para ver na NavPer qualquer camada do GIS. Ficam no grupo "Do GIS".</p></div>
       <p class="msg">A biblioteca mostra as camadas das pastas de dados da Drive (só de leitura). As camadas criadas na app ficam em "As minhas camadas" e podem ser editadas.</p>
     </div>
   </div>
@@ -539,7 +539,7 @@ const carregadas = {};             // id -> {id, info, meta, fc, grupo, visivel}
 let noMapa = ls.get('np_mapa', null); // ids no mapa, por ordem
 let cores = ls.get('np_cores', {});
 let estilos = ls.get('np_estilos', {}); // grossura, tamanho, preenchimento e transparência escolhidos neste aparelho
-const estiloExtra = c => Object.assign({}, (c.info.editavel ? c.meta.estilo : VISITA && c.info.meta && c.info.meta.publica && c.info.meta.estilo) || {}, estilos[c.id] || {}, c._previa || {});
+const estiloExtra = c => Object.assign({}, (c.info.editavel || c.info.doGis ? c.meta.estilo : VISITA && c.info.meta && c.info.meta.publica && c.info.meta.estilo) || {}, estilos[c.id] || {}, c._previa || {});
 let fila = ls.get('np_fila', []); fila.forEach(x => x.env = false);
 const canvas = L.canvas({padding: .5});
 let CENTRO = ls.get('np_config', {}).centro || null;
@@ -556,11 +556,11 @@ function campoCategoria(atual) {
 }
 function ligarCategoria() { const s = $('f_cat'); if (s) s.onchange = () => { $('catNovaBox').style.display = s.value === '__nova' ? 'block' : 'none'; if (s.value === '__nova') $('f_catNova').focus(); }; }
 function lerCategoria(fd) { const v = fd.get('cat'); if (v === '__nova') return String(fd.get('catNova') || '').trim() || 'As minhas camadas'; return v || 'As minhas camadas'; }
-const ORDEM_GRUPOS = ['Base', 'As minhas camadas', 'Batidas', 'Contagens', 'Habitat', 'Predadores', 'Estudo de capturas', 'Batidas, uma a uma'];
+const ORDEM_GRUPOS = ['Base', 'As minhas camadas', 'Do GIS', 'Batidas', 'Contagens', 'Habitat', 'Predadores', 'Estudo de capturas', 'Batidas, uma a uma'];
 const MESES = {Marco:'março', Julho:'julho', Janeiro:'janeiro'};
 
 function nomeBonito(i) {
-  if (i.editavel) return (i.meta && i.meta.nome) || i.nome;
+  if (i.editavel || (i.doGis && i.meta)) return (i.meta && i.meta.nome) || i.nome;
   const n = i.nome; let m;
   if (i.papel === 'limite') return 'Extrema da propriedade';
   if (/^Zonas_dos_Guardas/i.test(n)) return 'Zonas dos guardas';
@@ -591,6 +591,8 @@ function especieDe(p) {
 }
 function estiloDe(c) {
   const n = c.info.nome, cor = cores[c.id];
+  if (c.info.doGis && c.info.meta && !c.meta.origem_nome) return {cor: cor || c.meta.cor || '#ffb000', simbolo: c.meta.simbolo || 'circulo', rotulo: c.meta.rotulo, tipo: c.meta.tipo};
+  if (c.info.doGis && c.info.meta) { const b = estiloDe({id: c.id, info: {nome: c.meta.origem_nome}, meta: {}}); return Object.assign(b, {cor: cor || c.meta.cor || b.cor, tipo: c.meta.tipo}); }
   if (c.info.editavel && c.meta.origem_nome) { const b = estiloDe({id: c.id, info: {nome: c.meta.origem_nome, papel: c.info.papel}, meta: {}}); return Object.assign(b, {cor: c.meta.cor || b.cor, tipo: c.meta.tipo}); }
   if (c.info.editavel) return {cor: c.meta.cor || '#ffb000', simbolo: c.meta.simbolo || 'circulo', rotulo: c.meta.rotulo, tipo: c.meta.tipo};
   if (VISITA && c.info.meta && c.info.meta.publica && c.info.meta.origem_nome) { const m = c.info.meta, b = estiloDe({id: c.id, info: {nome: m.origem_nome}, meta: {}}); return Object.assign(b, {cor: m.cor || b.cor, tipo: m.tipo}); }
@@ -894,7 +896,7 @@ $('biblio').addEventListener('click', async e => {
   noMapa.includes(b.dataset.id) ? tirarDoMapa(b.dataset.id) : porNoMapa(b.dataset.id);
 });
 $('procura').addEventListener('input', e => { filtro = e.target.value; listaCamadas(); });
-$('bDrive').addEventListener('click', procurarDrive);
+$('bDrive').addEventListener('click', camadasDoGis);
 $('lista').addEventListener('click', e => {
   const row = e.target.closest('.cam'), b = e.target.closest('button'); if (!row || !b) return;
   const id = row.dataset.id, c = carregadas[id];
@@ -1311,7 +1313,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '24 dez 2026 (a)';
+const VERSAO_APP = '25 dez 2026 (a)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1351,10 +1353,10 @@ async function atualizar(forcar) {
     // camadas alteradas por outros: ler de novo
     for (const id of noMapa) {
       const c = carregadas[id], i = catalogo.find(x => x.id === id); if (!c || !i) continue;
-      if ((i.editavel || VISITA) && c.info.mod && i.mod !== c.info.mod && !fila.some(x => x.id === id && x.env)) {
+      if ((i.editavel || i.doGis || VISITA) && c.info.mod && i.mod !== c.info.mod && !fila.some(x => x.id === id && x.env)) {
         const vis = c.visivel; if (c.grupo) map.removeLayer(c.grupo); delete carregadas[id];
         try { const n = await carregarCamada(i); n.visivel = vis; desenhar(n); } catch (e) { carregadas[id] = c; if (c.grupo && vis) c.grupo.addTo(map); }
-      } else c.info = Object.assign(c.info, {mod: i.mod});
+      } else c.info = Object.assign(c.info, {mod: i.mod}, i.doGis ? {publica: i.publica} : {});
     }
     listaCamadas(); barra();
   } catch (e) {}
@@ -1490,7 +1492,7 @@ function configCamada(c) {
     <p class="msg">${c.fc.features.length} ${c.fc.features.length === 1 ? 'elemento' : 'elementos'}</p>
     ${ed ? editorCampos(camposDe(c)) : ''}
     <div class="dlgb"><button value="tab">Ver tabela de dados</button></div>
-    ${!c.info.editavel && EU && EU.perfil === 'total' ? '<div class="dlgb"><button value="copiar" class="pri">Tornar editável</button></div><p class="msg" style="margin-top:2px">Para mudar nome, forma, elementos e campos. O ficheiro original do ArcGIS fica intacto na Drive.</p>' : ''}
+    ${c.info.doGis ? (EU && EU.perfil === 'total' ? `<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="gisPub" ${c.info.publica ? 'checked' : ''} style="width:22px;height:22px;flex:none"> Local público: aparece na NavPer dos visitantes (Ir para… e Descobrir), só os elementos com nome</label>` : '') + '<p class="msg">Esta camada é do GIS. Para mudar os dados, abra-a no GIS.</p>' : !c.info.editavel && EU && EU.perfil === 'total' ? '<div class="dlgb"><button value="copiar" class="pri">Tornar editável</button></div><p class="msg" style="margin-top:2px">Para mudar nome, forma, elementos e campos. O ficheiro original do ArcGIS fica intacto na Drive.</p>' : ''}
     ${c.info.editavel && pode.acrescentar() ? '<div class="dlgb"><button value="ed" class="pri">Acrescentar ou editar elementos</button></div>' : ''}${ed ? '<div class="dlgb"><button value="del" class="dan">Apagar camada</button></div>' : ''}
     <div class="dlgb"><button value="cancel">Fechar</button><button value="ok" class="pri">Gravar</button></div>`,
     (v, fd) => {
@@ -1502,6 +1504,11 @@ function configCamada(c) {
       if (v === 'del') { setTimeout(() => confirmarApagarCamada(c, c.fc.features.length), 50); return; }
       if (fd.has('outrosCam')) { const f1 = c.fc.features[0], p = f1.properties, on = juntarOutros(fd.get('outrosCam'));
         if (on !== (p.outros_nomes || '')) { if (on) p.outros_nomes = on; else delete p.outros_nomes; p.editado = agora(); if (EU) p.editado_por_nome = EU.nome; enfileirar(c, {up: [f1]}); } }
+      if (c.info.doGis && EU && EU.perfil === 'total' && !!fd.get('gisPub') !== !!c.info.publica) {
+        const sim = !!fd.get('gisPub'), nm = nomeBonito(c.info);
+        api('gisPublica', {id: c.id, sim, nome: nm}).then(() => { c.info.publica = sim; const i = catalogo.find(x => x.id === c.id); if (i) i.publica = sim; ls.set('np_cat', catalogo.filter(x => !String(x.id).startsWith('tmp:'))); toast(sim ? `"${nm}" já aparece aos visitantes.` : `"${nm}" deixou de aparecer aos visitantes.`); },
+          e => aviso('Não gravei o "Local público"', 'É preciso rede. ' + esc(e.message || e)));
+      }
       if (ed) {
         const nn = String(fd.get('nome') || '').trim();
         if (nn && nomeRepetido(nn, c.id)) { $('nomeErr').textContent = 'Já existe uma camada com esse nome. Escolha outro.'; $('f_nome').focus(); return false; }
@@ -1569,38 +1576,45 @@ function tornarEditavel(c) {
     fecharPainel(); await carregar(); toast(`"${r.nome}" já é editável.`);
   });
 }
-/* Procurar uma camada GeoJSON em qualquer pasta da Drive e importá-la (só Edição total) */
-function procurarDrive() {
-  const mb = b => b >= 1e6 ? (b / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' kB';
-  const dt = t => new Date(t).toLocaleDateString('pt-PT');
-  let res = [];
-  abrirDlg(`<h2>Procurar na Drive</h2><p class="msg">Escreva parte do nome do ficheiro (ex.: Contagem 2025, Sementeiras). Só aparecem ficheiros GeoJSON.</p>
-    <div style="display:flex;gap:6px;align-items:center"><input id="f_dq" name="dq" type="search" placeholder="Nome da camada" autocomplete="off" style="flex:1"><button type="button" id="bDq" class="pri">Procurar</button></div>
-    <div id="dRes" style="margin-top:10px;max-height:50vh;overflow:auto"></div>
-    <div class="dlgb"><button value="cancel">Fechar</button></div>`, () => false);
-  const q = $('f_dq'), out = $('dRes');
-  const correr = async () => {
-    const t = q.value.trim(); if (!t) { out.innerHTML = ''; return; }
-    out.innerHTML = '<p class="msg">A procurar…</p>';
-    try { res = await api('procurarDrive', {q: t}); }
-    catch (e) { out.innerHTML = `<p class="erro">Não consegui procurar. ${esc(e.message || e)}</p>`; return; }
-    out.innerHTML = res.length ? res.map((r, k) => `<button type="button" class="dest" data-k="${k}" ${r.grande ? 'disabled' : ''}><b>${esc(r.nome)}</b><br><small style="color:var(--mut)">${esc(r.pasta)} · ${mb(r.bytes)} · ${dt(r.mod)}${r.grande ? ' · grande demais' : r.naApp ? ' · já está na app' : ''}</small></button>`).join('')
-      : '<p class="msg">Não encontrei nenhum ficheiro GeoJSON com esse nome.</p>';
+/* Camadas do GIS: a lista mostra tudo o que há no GIS; um toque põe a camada na NavPer, outro tira-a. É sempre o mesmo ficheiro: o que se muda no GIS aparece aqui. */
+async function camadasDoGis() {
+  let l = null, erro = '', filtroG = ''; const ocup = new Set(), abertosG = new Set();
+  abrirDlg(`<h2>Camadas do GIS</h2><p class="msg">Toque numa camada para a pôr na NavPer; toque outra vez para a tirar. No GIS nada muda.</p>
+    <input id="f_gq" type="search" placeholder="Procurar por nome" autocomplete="off" style="width:100%">
+    <div id="gRes" style="margin-top:10px;max-height:52vh;overflow:auto"></div>
+    <p class="msg">Não está aqui? Abra o GIS, em Biblioteca → Procurar camadas na Drive, e importe-a primeiro.</p>
+    <div class="dlgb"><button value="cancel" class="pri">Fechar</button></div>`, () => false);
+  const out = $('gRes');
+  const na = x => catalogo.find(i => i.id === x.id) || catalogo.find(i => i.meta && i.meta.origem_id === x.id);
+  const ver = () => {
+    if (!out.isConnected) return;
+    if (erro) { out.innerHTML = `<p class="erro">Não consegui ler as camadas do GIS. ${esc(erro)}</p>`; return; }
+    if (!l) { out.innerHTML = '<p class="msg">A ler as camadas do GIS…</p>'; return; }
+    const sa = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), f = sa(filtroG.trim()), gr = {};
+    l.forEach((x, k) => { if (f && !sa(nomeBonito(x) + ' ' + x.nome + ' ' + x.grupo).includes(f)) return; (gr[x.grupo] = gr[x.grupo] || []).push([x, k]); });
+    const pos = g => (ORDEM_GRUPOS.indexOf(g) + 99) % 99;
+    out.innerHTML = Object.keys(gr).sort((a, b) => pos(a) - pos(b) || a.localeCompare(b)).map(g => `<details data-g="${esc(g)}" ${f || abertosG.has(g) ? 'open' : ''}><summary>${esc(g)} <small>${gr[g].length}</small></summary>` +
+      gr[g].sort((a, b) => ordemNome(a[0]).localeCompare(ordemNome(b[0]))).map(([x, k]) => { const i = na(x);
+        return `<button type="button" class="bi${i ? ' on' : ''}" data-k="${k}" ${x.grande || ocup.has(x.id) || (i && !i.doGis) ? 'disabled' : ''}><span>${esc(nomeBonito(x))}</span><small>${x.grande ? 'grande demais' : ocup.has(x.id) ? 'a gravar…' : i ? (i.doGis ? 'na NavPer ✓' : 'já é da NavPer') : '＋'}</small></button>`; }).join('') + '</details>').join('') || '<p class="msg">Nada encontrado.</p>';
   };
-  $('bDq').onclick = correr;
-  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); correr(); } });
-  out.onclick = e => {
-    const b = e.target.closest('button[data-k]'); if (!b) return;
-    const r = res[+b.dataset.k]; if (!r) return;
-    if (r.naApp) { const id = r.naApp; dlg.close(); if (!noMapa.includes(id)) { noMapa.push(id); ls.set('np_mapa', noMapa); } porNoMapa(id, true); fecharPainel(); return; }
-    confirmar(`Importar "${r.nome}"? Fica em "Importadas", na app, e pode ser editada. O ficheiro original na Drive não muda.`, 'Importar', async () => {
-      let x; try { x = await api('copiarParaEditar', {id: r.id, categoria: 'Importadas', importar: true}); }
-      catch (er) { aviso('Não importei', esc(er.message || er)); return; }
-      await carregar(); noMapa = noMapa.filter(i => i !== x.id); noMapa.push(x.id); ls.set('np_mapa', noMapa);
-      fecharPainel(); await porNoMapa(x.id, true); toast(`"${x.nome}" importada.`);
-    });
+  out.addEventListener('toggle', e => { const d = e.target; if (d.tagName === 'DETAILS' && !filtroG) d.open ? abertosG.add(d.dataset.g) : abertosG.delete(d.dataset.g); }, true);
+  $('f_gq').addEventListener('input', e => { filtroG = e.target.value; ver(); });
+  out.onclick = async e => {
+    const b = e.target.closest('button[data-k]'); if (!b || b.disabled) return;
+    const x = l[+b.dataset.k], tem = na(x); ocup.add(x.id); ver();
+    try {
+      await api('gisEscolher', {id: x.id, sim: !tem});
+      if (tem) { tirarDoMapa(x.id); delete carregadas[x.id]; catalogo = catalogo.filter(i => i.id !== x.id); }
+      else catalogo.push(Object.assign({}, x, {grupo: 'Do GIS'}));
+      ls.set('np_cat', catalogo.filter(i => !String(i.id).startsWith('tmp:'))); abertos.add('Do GIS'); ls.set('np_grupos', [...abertos]);
+      if (!tem) await porNoMapa(x.id); else listaCamadas();
+      toast(tem ? `"${nomeBonito(x)}" saiu da NavPer. Continua no GIS.` : `"${nomeBonito(x)}" está na NavPer.`);
+    } catch (er) { toast('Não consegui gravar. É preciso rede.'); }
+    ocup.delete(x.id); ver();
   };
-  setTimeout(() => q.focus(), 50);
+  ver();
+  try { l = await api('gisLista'); } catch (e) { erro = String(e.message || e); }
+  ver();
 }
 async function apagarCamada(c) {
   if (!String(c.id).startsWith('tmp:')) {
@@ -2130,9 +2144,9 @@ function marcarOrigem(ll, calado) {
 }
 function limparOrigem() { origemFixa = null; if (mkOrigem) { map.removeLayer(mkOrigem); mkOrigem = null; } }
 const nomeCam = i => ((i.meta && i.meta.nome) || i.nome || '');
-const infoCaminhos = () => catalogo.find(i => /^caminhos$/i.test(nomeCam(i)) && !i.editavel) || catalogo.find(i => /^caminhos$/i.test(nomeCam(i)));
-const infoPrincipais = () => catalogo.find(i => nomeCam(i).toLowerCase() === NOME_PRINC.toLowerCase());
-const infoLigacoes = () => catalogo.find(i => /^liga[cç][oõ]es.*caminhos/i.test(nomeCam(i)));
+const infoCaminhos = () => catalogo.find(i => /^caminhos$/i.test(nomeCam(i)) && !i.editavel && !i.doGis) || catalogo.find(i => !i.doGis && /^caminhos$/i.test(nomeCam(i)));
+const infoPrincipais = () => catalogo.find(i => !i.doGis && nomeCam(i).toLowerCase() === NOME_PRINC.toLowerCase());
+const infoLigacoes = () => catalogo.find(i => !i.doGis && /^liga[cç][oõ]es.*caminhos/i.test(nomeCam(i)));
 /* leitura das camadas para as procuras (Ir para…, Descobrir): primeiro o que já está no aparelho; o que falta vem em paralelo */
 const memFc = {}, aLer = {};
 const emDia = (info, mod) => !info.mod || !mod ? info.mod === mod : mod >= info.mod; // a guardada pode ser mais recente do que a lista
@@ -2444,7 +2458,7 @@ const nomeElem = (i, p, k, total) => { const n = nomeCam(i), nm = [p.nome, p.Nom
   return total === 1 ? n : `${n} ${k + 1}`; };
 function fontesDest() { return catalogo.filter(i => { const n = nomeCam(i);
   if (/^caminhos|^liga|^erros/i.test(n) || i.papel === 'limite' || i.grande) return false;
-  return VISITA ? publicaV(i) : (i.editavel || /^portas/i.test(n) || /^pontos de interesse$/i.test(n)); }); }
+  return VISITA ? publicaV(i) : (i.editavel || i.doGis || /^portas/i.test(n) || /^pontos de interesse$/i.test(n)); }); }
 function destinos() { // com o que já está no aparelho
   const lst = [];
   for (const i of fontesDest()) {
@@ -2455,7 +2469,7 @@ function destinos() { // com o que já está no aparelho
     if (/^portas/i.test(n)) { const alvos = [].concat(...fs.map(f => amostrar(f.geometry))); if (alvos.length) lst.push({nome: n.replace(/^portas\s*/i, '') || n, sub: 'Linha das portas', alvos, pontas: pontasLinha({type: 'GeometryCollection', geometries: fs.map(f => f.geometry)})}); continue; }
     fs.forEach((f, k) => {
       const p = f.properties || {};
-      if (escondidaV(i) && !temNome(p)) return;
+      if ((escondidaV(i) || (i.doGis && fs.length > 1)) && !temNome(p)) return;
       const alvos = amostrar(f.geometry); if (!alvos.length) return;
       const principal = nomeElem(i, p, k, fs.length), nm = principal !== n && !principal.startsWith(n + ' ');
       lst.push({nome: principal, sub: nm || fs.length > 1 ? n + (cat && cat !== n ? ' · ' + cat : '') : (cat || 'Local'), alvos});
