@@ -61,6 +61,9 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 #rec.mapa{top:calc(env(safe-area-inset-top) + 60px);bottom:auto!important;padding:10px}
 #rec.mapa .stats{margin:6px 0}#rec.mapa .row>button{height:42px}
 #dica{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 64px);z-index:1001;background:var(--acc);color:#111;border-radius:14px;padding:10px 12px;display:none;align-items:center;gap:10px;font-weight:600;font-size:15px}
+body.marcar #tools{display:none}
+#pref{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:1001;background:var(--bg,#151711);background:rgba(21,23,17,.96);color:#fff;border-radius:14px;padding:12px;display:none}body.marcar #pref{display:block}
+#pref p{margin:0 0 10px;font-size:15px;line-height:1.35}#pref div{display:flex;gap:8px}#pref button{flex:1;height:46px;border-radius:10px;background:rgba(255,255,255,.14);color:#fff;font-size:15px;font-weight:600}#pref button.pri{background:#ff9800;color:#111}#pref button:disabled{opacity:.4}
 #dica span{flex:1}#dica button{height:40px;padding:0 14px;border-radius:10px;background:rgba(0,0,0,.15);color:#111}
 body.tocar .leaflet-container{cursor:crosshair}
 #leg{position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 62px);z-index:999;background:rgba(21,23,17,.88);color:var(--ink);border-radius:12px;font-size:12.5px;max-width:min(62vw,260px);box-shadow:0 4px 16px rgba(0,0,0,.35)}
@@ -255,6 +258,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
   <div id="navDe" style="display:none"><span>📍 A partir do ponto escolhido</span><button id="bNavAqui">Partir de onde estou</button></div>
   <div class="nb2"><button id="bNavIr" class="pri">▶ Começar</button><button id="bNavVer">Ver percurso</button><button id="bNavCentrar">◎ Centrar</button><button id="bNavRodar" aria-label="Rodar o mapa">🧭 Rodar</button><button id="bNavVoz" aria-label="Indicações por voz">🔊 Voz</button><button id="bNavFim">✕ Sair</button></div></div>
 <div id="gpsinfo"></div>
+<div id="pref"><p id="prefTxt" role="status"></p><div><button id="bPrefNo">Cancelar</button><button id="bPrefVoltar">Desfazer</button><button id="bPrefOk" class="pri">Guardar</button></div></div>
 <div id="dica"><span id="dicaTxt">Toque no mapa onde quer pôr o ponto.</span><button id="bDicaNo">Cancelar</button></div>
 
 <div id="editbar">
@@ -642,7 +646,7 @@ function desenhar(c) {
       l._cam = c; l._ft = f._de || f; if (f._de) l._forma = true;
       l.bindPopup(() => popupHtml(c, f._de || f, !!f._de), {maxWidth: 300});
       // em modo de tocar/desenhar no mapa, um toque numa área preenchida conta como toque no mapa
-      l.on('click', ev => { if (tocarPonto || (rec && rec.modo === 'mapa')) { map.closePopup(); map.fire('click', {latlng: ev.latlng}); } });
+      l.on('click', ev => { if (tocarPonto || mPref || (rec && rec.modo === 'mapa')) { map.closePopup(); map.fire('click', {latlng: ev.latlng}); } });
       const p = f.properties || {}, modo = f._de ? 'nada' : modoRotulo(c, e, x);
       const txt = modo === 'camada' ? (c.meta.nome || nomeBonito(c.info)) : modo === 'elemento' ? p[campoRotulo(c, e, x)] : null;
       if (txt != null && txt !== '') { const pt = /Point/.test(f.geometry.type); l.bindTooltip(esc(txt), {permanent: true, direction: pt ? 'right' : 'center', offset: pt ? [6, 0] : [0, 0], className: 'rot'}); }
@@ -690,7 +694,7 @@ function popupHtml(c, f, daForma) {
       `<div class="pb pb2"><button data-a="ir">🧭 Ir para aqui</button><button data-a="origem">📍 Partir daqui</button></div>`;
   }
   return `<h4>${esc(tit)}</h4>${foto}<table>${med ? `<tr><td>${gm.type.includes('Polygon') ? 'Área' : 'Comprimento'}</td><td><b>${med}</b></td></tr>` : ''}<tr><td>Camada</td><td>${esc(nomeBonito(c.info))}</td></tr>${linhas}</table>` +
-    `<div class="pb pb2"><button data-a="ir">🧭 Ir para aqui</button><button data-a="origem">📍 Partir daqui</button></div><div class="pb pb2"><button data-a="estilo">Cor e estilo da camada</button></div>` +
+    `<div class="pb pb2"><button data-a="ir">🧭 Ir para aqui</button><button data-a="origem">📍 Partir daqui</button></div>${ehCaminho(c) && podePrinc() ? '<div class="pb pb2"><button data-a="pref">★ Marcar como preferencial</button></div>' : ''}<div class="pb pb2"><button data-a="estilo">Cor e estilo da camada</button></div>` +
     (c.info.editavel && pode.elemento(c, f) ? `<div class="pb"><button data-a="edit">Editar dados</button><button data-a="forma">${f.geometry.type === 'Point' ? 'Mudar o ponto' : 'Mudar forma'}</button><button data-a="del" class="dan">Apagar</button></div>` +
       (f.geometry.type === 'Point' ? `<div class="pb pb2"><button data-a="formanova">${temForma ? 'Desenhar outra área' : 'Desenhar a área ou linha deste sítio'}</button>${temForma ? '<button data-a="formaedit">Mudar a área</button><button data-a="formatirar">Tirar a área</button>' : ''}</div>` : '') : '');
 }
@@ -699,7 +703,7 @@ function tirarFormaTemp() { if (formaTemp) { map.removeLayer(formaTemp); formaTe
 map.on('popupclose', () => { document.body.classList.remove('pop'); tirarFormaTemp(); });
 map.on('popupopen', e => {
   document.body.classList.add('pop');
-  if (map.pm.globalDrawModeEnabled() || emEdicao || tocarPonto || (rec && rec.modo === 'mapa')) { map.closePopup(); return; }
+  if (map.pm.globalDrawModeEnabled() || emEdicao || tocarPonto || mPref || (rec && rec.modo === 'mapa')) { map.closePopup(); return; }
   const l = e.popup._source, el = e.popup.getElement(), ondeLL = e.popup.getLatLng(); if (!el) return;
   tirarFormaTemp();
   el.querySelectorAll('img').forEach(im => { if (!im.complete) im.onload = () => { try { e.popup.update(); } catch (er) {} }; });
@@ -723,6 +727,7 @@ map.on('popupopen', e => {
     const sitio = l._ft && l._ft.geometry.type === 'Point' ? L.latLng(l._ft.geometry.coordinates[1], l._ft.geometry.coordinates[0]) : ondeLL;
     if (a === 'ir') { const pl = /^portas/i.test(nomeCam(l._cam.info)) ? pontasLinha(l._ft.geometry) : null; irPara(sitio, pl ? {nome: nomeCam(l._cam.info).replace(/^portas\s*/i, '') || nomeCam(l._cam.info), pontas: pl} : undefined); }
     if (a === 'origem') marcarOrigem(sitio);
+    if (a === 'pref') marcarPref(ondeLL);
     if (a === 'estilo') configCamada(l._cam);
     if (a === 'edit') editarDados(l._cam, l._ft);
     if (a === 'forma') editarForma(l._cam, l._ft, l);
@@ -1306,7 +1311,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '22 dez 2026 (e)';
+const VERSAO_APP = '24 dez 2026 (a)';
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
 }
@@ -1803,6 +1808,7 @@ function fimTocar() { tocarPonto = false; $('dica').style.display = 'none'; $('b
 $('bDicaNo').onclick = fimTocar;
 map.on('click', e => {
   if (emEdicao) return;
+  if (mPref) { tocarPref(e.latlng); return; }
   if (tocarPonto) {
     fimTocar();
     if (VISITA) novoPessoal(e.latlng); else guardarNovo({type: 'Point', coordinates: [+e.latlng.lng.toFixed(7), +e.latlng.lat.toFixed(7)]}, {metodo: 'desenho'});
@@ -1821,9 +1827,53 @@ $('bCaminho').onclick = () => {
   if (rec) { abrirPainelRec(); return; }
   if (!pode.acrescentar() || (!infoGravados() && !pode.criar())) { aviso('Sem licença', `Para gravar caminhos é preciso poder acrescentar elementos à camada "${NOME_GRAV}".`); return; }
   abrirDlg(`<h2>Gravar caminho</h2><p class="msg">Grave de carro. A app vai gravando por onde passa (um ponto a cada 4 m, só com GPS bom). Mantenha o ecrã ligado e a app aberta. No fim toque em Terminar: o percurso fica na camada "${esc(NOME_GRAV)}", para depois juntar aos caminhos.</p>
-    ${podePrinc() ? '<label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" name="principal" style="width:22px;height:22px"> É um caminho principal (estrada melhor, a preferir nos percursos)</label>' : ''}
+    ${podePrinc() ? '<label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input type="checkbox" name="principal" style="width:22px;height:22px"> É um caminho preferencial (estrada melhor)</label><button type="button" id="bJaMapa" style="width:100%;min-height:46px;margin-top:12px;border-radius:10px;font-weight:600;background:rgba(255,255,255,.12);padding:8px">★ Marcar um caminho que já está no mapa</button>' : ''}
     <div class="dlgb"><button value="cancel">Cancelar</button><button value="ok" class="pri">Começar</button></div>`,
     (v, fd) => { iniciarRec('linha'); rec.caminho = true; rec.meio = 'carro'; rec.principal = !!fd.get('principal'); ls.set('np_rec', rec); abrirPainelRec(); });
+  if ($('bJaMapa')) $('bJaMapa').onclick = () => { dlg.close(); marcarPref(); };
+};
+/* ---------- Marcar no mapa um caminho preferencial: toca-se no início e em pontos mais à frente; entre toques segue pela rede dos caminhos ---------- */
+const ehCaminho = c => { const i = infoCaminhos(); return !!i && i.id === c.id; };
+let mPref = null;
+async function marcarPref(ll) {
+  if (rec) { aviso('A gravar', 'Termine primeiro o percurso que está a gravar.'); return; }
+  let R; try { R = await redeCaminhos(); } catch (e) {}
+  if (!R) { aviso('Sem caminhos', 'Não consegui ler a camada dos caminhos. Verifique a rede.'); return; }
+  if (nav) terminarNav();
+  const i = infoCaminhos(); if (i && !noMapa.includes(i.id)) await porNoMapa(i.id);
+  map.closePopup(); mPref = {R, toques: [], partes: [], g: L.layerGroup().addTo(map)}; document.body.classList.add('marcar');
+  if (ll) tocarPref(ll); else verPref();
+}
+function verPref(msg) {
+  const m = mPref, n = m.toques.length; m.g.clearLayers();
+  const lls = [].concat(...m.partes.map(p => p.lls));
+  if (lls.length) { L.polyline(lls, {color: '#fff', weight: 11, opacity: .9, interactive: false}).addTo(m.g); L.polyline(lls, {color: '#ff9800', weight: 7, interactive: false}).addTo(m.g); }
+  m.toques.forEach((t, k) => L.circleMarker(t, {radius: k ? 6 : 8, color: '#fff', weight: 3, fillColor: k ? '#ff9800' : '#2e7d32', fillOpacity: 1, interactive: false}).addTo(m.g));
+  $('prefTxt').textContent = msg || (!n ? 'Toque no sítio onde o caminho preferencial começa.' : n === 1 ? 'Agora toque mais à frente, no mesmo caminho.' : `${fmtDist(m.partes.reduce((s, p) => s + p.m, 0))} marcados. Continue a tocar mais à frente, ou guarde.`);
+  $('bPrefVoltar').disabled = !n; $('bPrefOk').disabled = !m.partes.length;
+}
+function tocarPref(ll) {
+  const m = mPref, R = m.R, [x, y] = R.xy(ll.lng, ll.lat), q = R.maisPerto(x, y, 60);
+  if (!q) { verPref('Não há nenhum caminho aqui perto. Aproxime o mapa e toque em cima do caminho.'); return; }
+  const p = R.ll(q.px, q.py), a = m.toques[m.toques.length - 1];
+  if (a) {
+    const r = percurso(R, a, p); if (!r) { verPref('Não encontrei ligação pelos caminhos até aí. Toque noutro ponto.'); return; }
+    let mt = 0; for (let k = 1; k < r.pts.length; k++) mt += Math.hypot(r.pts[k][0] - r.pts[k - 1][0], r.pts[k][1] - r.pts[k - 1][1]);
+    if (mt < 5) return;
+    m.partes.push({lls: r.pts.map(z => R.ll(z[0], z[1])), m: mt});
+  }
+  m.toques.push(p); verPref();
+}
+function fimPref() { if (mPref) map.removeLayer(mPref.g); mPref = null; document.body.classList.remove('marcar'); }
+$('bPrefNo').onclick = fimPref;
+$('bPrefVoltar').onclick = () => { if (!mPref) return; mPref.toques.pop(); mPref.partes.length = Math.max(0, mPref.toques.length - 1); verPref(); };
+$('bPrefOk').onclick = async () => {
+  if (!mPref || !mPref.partes.length) return;
+  const cs = []; mPref.partes.forEach(p => p.lls.forEach(z => { const c = [+z[1].toFixed(7), +z[0].toFixed(7)], u = cs[cs.length - 1]; if (!u || u[0] !== c[0] || u[1] !== c[1]) cs.push(c); }));
+  fimPref();
+  let i = infoPrincipais(); if (!i) i = novaCamada(NOME_PRINC, 'linha', '#ff9800', [], 'Base').info;
+  await juntarA(i.id, {type: 'Feature', properties: {_id: uid(), nome: 'Caminho preferencial', criado: agora(), criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}, geometry: {type: 'LineString', coordinates: cs}});
+  toast('Guardado. Os percursos passam a preferir este caminho.');
 };
 async function guardarCaminhoGravado(geom, prec) {
   const r = rec, n = r.pts.length, t0 = r.pts[0][3], t1 = r.pts[n - 1][3];
@@ -1839,7 +1889,7 @@ async function guardarCaminhoGravado(geom, prec) {
     let p = infoPrincipais(); if (!p) { const c = novaCamada(NOME_PRINC, 'linha', '#ff9800', [], 'Base'); p = c.info; }
     await juntarA(p.id, {type: 'Feature', properties: {_id: uid(), nome: 'Caminho principal gravado ' + String(r.inicio).slice(0, 16), metodo: 'gps', tolerancia_m: 12, criado: agora(), criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}, geometry: geom});
   }
-  toast(`Caminho gravado (${fmtM(props.comprimento_m)})${r.principal ? ', também como caminho principal' : ''}.`);
+  toast(`Caminho gravado (${fmtM(props.comprimento_m)})${r.principal ? ', também como caminho preferencial' : ''}.`);
 }
 $('bAndar').onclick = () => { const a = camAtiva(); if (a && !rec) iniciarRec(a.meta.tipo); };
 
@@ -2207,7 +2257,7 @@ function escolherAlt(k) {
   nav.alts.forEach(a => { a.pp = a.ar ? princRota(nav.R, a) / Math.max(1, a.comp) : 0; });
   box.innerHTML = n > 1 ? nav.alts.map((a, j) => `<button type="button" data-k="${j}" class="${j === k ? 'sel' : ''}"><i style="background:${j === k ? '#1a73e8' : '#9aa0a6'}"></i><span>${a.etq && new Set(nav.alts.map(x => x.etq)).size > 1 ? `<b>${esc(a.etq)}</b><br>` : ''}<b>${fmtDist(a.comp)}</b> · 🚙 ${fmtMin(a.comp / 1000 / VEL_CARRO)} · 🚶 ${fmtMin(a.comp / 1000 / VEL_PE)}</span><small>${a.pp > .5 ? '★ ' : ''}${a.comp - melhor < 5 ? 'mais curto' : '+' + fmtDist(a.comp - melhor)}</small></button>`).join('') : '';
   box.innerHTML += '<button type="button" id="bOutros" class="bprinc" style="color:#fff">Nenhum destes · mostrar outros caminhos</button>';
-  if (podePrinc()) box.innerHTML += r.pp > .9 ? '<p class="msg" style="margin:2px 0 0">★ Este percurso já vai pelo caminho principal.</p>' : '<button type="button" id="bPrinc" class="bprinc">★ Definir este como caminho principal</button>';
+  if (podePrinc()) box.innerHTML += r.pp > .9 ? '<p class="msg" style="margin:2px 0 0">★ Este percurso já vai pelo caminho preferencial.</p>' : '<button type="button" id="bPrinc" class="bprinc">★ Tornar este o caminho preferencial</button>';
   box.classList.toggle('on', true);
 }
 function desenharAlts() {
@@ -2246,11 +2296,11 @@ const podePrinc = () => { const i = infoPrincipais(); return i ? pode.acrescenta
 function definirPrincipal() {
   if (!nav || !nav.rota) return;
   const r = nav.rota, R = nav.R, coords = r.pts.map(p => { const q = R.ll(p[0], p[1]); return [+q[1].toFixed(7), +q[0].toFixed(7)]; });
-  confirmar(`Definir este percurso (${fmtDist(r.comp || nav.total)}) como caminho principal? Fica na camada "${NOME_PRINC}" e os percursos passam a preferir estes caminhos, mesmo que não sejam os mais curtos. Para desfazer, apague a linha nessa camada.`, 'Definir', async () => {
+  confirmar(`Definir este percurso (${fmtDist(r.comp || nav.total)}) como caminho preferencial? Fica na camada "${NOME_PRINC}" e os percursos passam a preferir estes caminhos, mesmo que não sejam os mais curtos. Para desfazer, apague a linha nessa camada.`, 'Definir', async () => {
     let i = infoPrincipais();
     if (!i) { const c = novaCamada(NOME_PRINC, 'linha', '#ff9800', [], 'Base'); i = c.info; }
     await juntarA(i.id, {type: 'Feature', properties: {_id: uid(), nome: nav.nome ? 'Caminho principal para ' + nav.nome : 'Caminho principal', criado: agora(), criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}, geometry: {type: 'LineString', coordinates: coords}});
-    toast('Caminho principal guardado.');
+    toast('Caminho preferencial guardado.');
     if (nav) { const d = nav.dest; irPara(L.latLng(d[0], d[1]), {alvos: nav.alvos, nome: nav.nome, pontas: nav.pontas}); }
   });
 }
