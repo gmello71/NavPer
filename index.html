@@ -138,14 +138,17 @@ body.nav-guiar.nav-solto #bNavCentrar{display:block}
 body.nav-guiar.nav-solto #bNavVer{display:none}
 body.navegar #tools,body.navegar #gpsinfo,body.nav-guiar #top{display:none!important}
 #leg{display:none!important}
-#map.rodar{inset:auto;transition:transform .9s linear}
+#map.rodar{inset:auto;transition:transform 1s linear}
 body.mapa-rodado .leaflet-control-container{display:none}
 body.nav-guiar #navDe{display:none!important}
 .dest{display:block;width:100%;text-align:left;padding:10px 12px;margin:0 0 6px;border-radius:10px;background:rgba(255,255,255,.07);color:inherit;font-size:16px}
 .campoNav{display:flex;align-items:center;gap:8px;margin:6px 0}
 .campoNav>b{width:38px;opacity:.8}
 .campoNav>button{flex:1;text-align:left;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.1);color:inherit;font-size:16px}
-.seta-me{width:34px;height:34px;transform-origin:50% 50%}
+.carro-me{display:block;width:33px;height:48px;transform-origin:50% 50%;transition:transform .5s linear;filter:drop-shadow(0 1px 3px rgba(0,0,0,.75))}
+/* a guiar: o carro, o mapa e a rotação andam todos ao mesmo ritmo, de uma posição do GPS até à seguinte */
+body.nav-guiar .carro-me{transition-duration:1s}body.nav-guiar:not(.nav-solto) .leaflet-map-pane:not(.leaflet-zoom-anim) .me-carro{transition:transform 1s linear}
+.soSeta{display:none}body.nav-guiar .soSeta{display:inline}body.nav-guiar .soBola{display:none}
 #gpsinfo{position:fixed;right:10px;top:calc(env(safe-area-inset-top) + 64px);z-index:1000;background:var(--bar);border-radius:10px;padding:6px 10px;font-size:13px;display:none}
 #rec{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:1001;background:var(--bar);border-radius:16px;padding:12px;display:none;box-shadow:0 6px 24px rgba(0,0,0,.4)}
 #rec .tit{display:flex;align-items:center;gap:8px;font-weight:700}
@@ -221,7 +224,6 @@ textarea{min-height:70px;resize:vertical}
 .rot{background:none;border:0;box-shadow:none;color:#fff;font:700 12px system-ui,sans-serif;text-shadow:0 0 3px #000,0 0 3px #000}
 .rot::before{display:none}
 .mk{display:block;border:2px solid #fff;box-shadow:0 0 2px #000}
-.me{width:18px;height:18px;border-radius:50%;background:#1e88ff;border:3px solid #fff;box-shadow:0 0 0 2px rgba(30,136,255,.4),0 0 6px #000}
 #editbar{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 64px);z-index:1001;background:var(--bar);border-radius:14px;padding:10px;display:none}
 #editbar p{margin:0 0 8px;font-size:14px}
 #loading{position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#151711;font-size:16px;color:var(--mut)}
@@ -1314,7 +1316,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '25 dez 2026 (b)';
+const VERSAO_APP = '27 dez 2026 (a)';
 $('versao').textContent += ' · versão de ' + VERSAO_APP; // dentro da GestPer não aparece: lá a versão é só uma, a da app completa
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
@@ -1693,8 +1695,9 @@ function vigiarGps() {
     gpsUlt = Date.now(); const primeiro = gpsPrimeiro;
     pos = {lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: p.timestamp};
     const ll = [pos.lat, pos.lng];
-    if (!meMk) { meMk = L.marker(ll, {icon: L.divIcon({className:'', html:'<div class="me"></div>', iconSize:[18,18], iconAnchor:[9,9]}), interactive:false, zIndexOffset:1000}).addTo(map); meCirc = L.circle(ll, {radius: pos.acc, color:'#1e88ff', weight:1, fillOpacity:.12, interactive:false}).addTo(map); }
+    if (!meMk) { meMk = L.marker(ll, {icon: iconeCarro(), interactive:false, zIndexOffset:1000}).addTo(map); meCirc = L.circle(ll, {radius: pos.acc, color:'#1e88ff', weight:1, fillOpacity:.12, interactive:false}).addTo(map); }
     else { meMk.setLatLng(ll); meCirc.setLatLng(ll).setRadius(pos.acc); }
+    virarCarro(p.coords);
     textoGps();
     if (pos.acc > 500 && !avisouAprox) { avisouAprox = true; aviso('Localização aproximada', `O telemóvel só está a dar uma localização aproximada (±${fmtM(pos.acc)}), e assim o ponto não acompanha o andar. No iPhone: Definições → Privacidade e segurança → Serviços de localização → Safari (ou o navegador que usa) → ligue "Localização exata".`); }
     if (seguir || primeiro) map.setView(ll, primeiro ? Math.max(map.getZoom(), 17) : map.getZoom(), {animate: !primeiro});
@@ -2189,8 +2192,65 @@ function falar(t) {
   try { const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-PT'; const v = speechSynthesis.getVoices().find(x => /^pt[-_]PT/i.test(x.lang)) || speechSynthesis.getVoices().find(x => /^pt/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
 }
 const SETAS = t => /chegou/i.test(t) ? '🏁' : /apertada à direita/i.test(t) ? '↪' : /apertada à esquerda/i.test(t) ? '↩' : /direita/i.test(t) ? (/mantenha/i.test(t) ? '↗' : '↱') : /esquerda/i.test(t) ? (/mantenha/i.test(t) ? '↖' : '↰') : '⬆';
-const iconeMe = () => L.divIcon({className: '', html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9]});
-const iconeSeta = g => L.divIcon({className: '', html: `<svg class="seta-me" viewBox="0 0 34 34" style="transform:rotate(${g}deg)"><path d="M17 3 L29 30 L17 23 L5 30 Z" fill="#1a73e8" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>`, iconSize: [34, 34], iconAnchor: [17, 17]});
+/* a minha posição no mapa: jipe e carrinha (desenhos próprios, sem marcas) para duas pessoas; todas as outras têm a bola azul e, a guiar, a seta. A lista tem um resumo do nome ou do email, e não o próprio */
+const CARRO = `<g stroke="#fff" stroke-width="1.6" stroke-linejoin="round"><path d="M7 19.500 3.300 20.800V24l3.700-.6zM33 19.500l3.700 1.300V24L33 23.400z" fill="#0b1f45"/>
+<path d="M9.500 4.500C13 2.600 27 2.600 30.500 4.500 32.600 5.700 33.200 8 33.200 11v36c0 2.600-1.200 4.300-3.400 4.800-5 .9-14.600.9-19.600 0C8 51.300 6.800 49.600 6.800 47V11c0-3 .6-5.300 2.700-6.500z" fill="#12305f"/></g>
+<path d="M11.500 5.800c4.200-1.300 12.800-1.300 17 0l1.200 10.400c-5.600-1.900-13.800-1.900-19.400 0z" fill="#1c4384"/><path d="M15 6v8.500M25 6v8.500" stroke="#0b1f45" stroke-width="1.100" fill="none"/>
+<path d="M7.600 6.800c.7-1.200 1.600-1.700 3-2l-.3 2.700-2.900 1.700zM32.400 6.800c-.7-1.200-1.600-1.700-3-2l.3 2.700 2.900 1.700z" fill="#fff3b0"/>
+<path d="M9.300 18.200c5.700-2.300 15.700-2.300 21.400 0l-2.200 6.300c-4.600-1.300-12.400-1.300-17 0z" fill="#a9d3f2"/>
+<path d="M8.300 21l2.400 5.600v15.200L8.300 45zM31.700 21l-2.400 5.600v15.200l2.400 3.200z" fill="#7fb0d6"/>
+<rect x="11.500" y="25.500" width="17" height="19.500" rx="2" fill="#1a3d79"/><path d="M13 27v16.500M27 27v16.500" stroke="#c9d3e2" stroke-width="1.500" stroke-linecap="round"/><path d="M13 31.500h14M13 39h14" stroke="#c9d3e2" stroke-width="1"/>
+<path d="M11 46.300h18l1 2.900H10z" fill="#7fb0d6"/><path d="M7.600 47.500h2.600v3H8.300zM32.400 47.500h-2.600v3h1.900z" fill="#e53935"/>
+<rect x="14" y="51" width="12" height="4.600" rx="2.200" fill="#1b1b1b" stroke="#fff" stroke-width="1.200"/>`;
+const CARRINHA = `<g stroke="#14181f" stroke-width="1.500" stroke-linejoin="round"><path d="M7 18.500 3.300 19.800V23l3.700-.6zM33 18.500l3.700 1.300V23L33 22.400z" fill="#dfe4ea"/>
+<path d="M9.500 3.500C13 1.600 27 1.600 30.500 3.500 32.600 4.700 33.200 7 33.200 10v43c0 1.700-.8 2.600-2.400 2.600H9.200c-1.600 0-2.400-.9-2.400-2.600V10c0-3 .6-5.300 2.700-6.500z" fill="#fff"/></g>
+<path d="M11.500 4.800c4.200-1.300 12.800-1.300 17 0l1.200 10c-5.600-1.900-13.800-1.900-19.400 0z" fill="#eef1f5"/><path d="M14.500 5v8.500M25.500 5v8.500" stroke="#b9c2ce" stroke-width="1.100" fill="none"/>
+<path d="M7.900 5.800c.7-1.200 1.600-1.700 3-2l-.3 2.700-2.700 1.700zM32.100 5.800c-.7-1.200-1.600-1.700-3-2l.3 2.700 2.700 1.700z" fill="#ffd54f"/>
+<path d="M9.300 16.800c5.700-2.300 15.700-2.300 21.400 0l-2.200 6c-4.600-1.300-12.400-1.300-17 0z" fill="#33485f"/>
+<path d="M8.500 19.500l2.300 5v5.500l-2.300 1.800zM31.500 19.500l-2.300 5v5.500l2.300 1.800z" fill="#33485f"/>
+<rect x="11.500" y="23.600" width="17" height="7.200" rx="1.800" fill="#f8fafc" stroke="#c5cdd8" stroke-width=".8"/><path d="M11.500 31.800h17l.8 2H10.700z" fill="#33485f"/>
+<rect x="9.600" y="36" width="20.800" height="17" rx="1.200" fill="#59616c" stroke="#14181f" stroke-width="1"/><path d="M13.700 37.500v14M17.900 37.500v14M22.100 37.500v14M26.300 37.500v14" stroke="#7d8794" stroke-width="1.200"/>
+<path d="M7.500 52h1.900v3H7.900zM32.500 52h-1.900v3h1.500z" fill="#e53935"/>`;
+const CARROS = {3767666193: CARRO, 795478259: CARRO, 4168943623: CARRINHA, 1750427622: CARRINHA};
+const resumoTxt = t => { let h = 0; for (const c of String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+const meuCarro = () => (EU && (CARROS[resumoTxt(EU.nome)] || CARROS[resumoTxt(EU.email)])) || '<circle class="soBola" cx="20" cy="29" r="9.500" fill="#1e88ff" stroke="#fff" stroke-width="3.500"/><path class="soSeta" d="M20 12.500L34 44.500 20 36 6 44.500z" fill="#1a73e8" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>';
+const svgCarro = g => `<svg class="carro-me" viewBox="0 0 40 58" aria-hidden="true" style="stroke:none;transform:rotate(${g}deg)">${meuCarro()}</svg>`;
+const iconeCarro = () => L.divIcon({className: 'me-carro', html: svgCarro(Math.round(angCarro)), iconSize: [33, 48], iconAnchor: [16.5, 24]});
+/* vira o carro pelo lado mais curto; muda só a rotação, para o movimento ser contínuo */
+let angCarro = 0;
+function porCarro(g) {
+  angCarro += (((g - angCarro) % 360) + 540) % 360 - 180;
+  const el = meMk && meMk.getElement(), v = el && el.querySelector('svg'); if (v) v.style.transform = `rotate(${angCarro.toFixed(1)}deg)`;
+}
+/* fora da navegação: a direção vem do GPS ou do último movimento de mais de 5 m; parado, fica como estava */
+let rumoDe = null;
+function virarCarro(c) {
+  const p = [pos.lat, pos.lng], livre = !(nav && nav.modo === 'guiar'); let g = null;
+  if (Number.isFinite(c.heading) && c.speed > 1) { g = c.heading; rumoDe = p; }
+  else if (!rumoDe) rumoDe = p;
+  else if (distM(rumoDe, p) > Math.max(5, Math.min(pos.acc, 30))) { g = Math.atan2((p[1] - rumoDe[1]) * Math.cos(p[0] * Math.PI / 180), p[0] - rumoDe[0]) * 180 / Math.PI; rumoDe = p; }
+  if (g !== null && livre) porCarro(g);
+}
+/* percurso alisado, em metros: tira os bicos dos cruzamentos e arredonda as curvas, para o carro não abanar. Serve só para desenhar e para virar; as indicações usam o percurso original */
+function alisarRota(pts) {
+  let p = pts.map(q => [q[0], q[1]]); const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  for (let volta = 0; volta < 4; volta++) for (let i = 1; i < p.length - 1; i++) {
+    const a = d(p[i - 1], p[i]), b = d(p[i], p[i + 1]); if (a < 1) { p.splice(i--, 1); continue; }
+    const cos = ((p[i][0] - p[i - 1][0]) * (p[i + 1][0] - p[i][0]) + (p[i][1] - p[i - 1][1]) * (p[i + 1][1] - p[i][1])) / (a * b || 1);
+    if (Math.min(a, b) < 12 && cos < .2) p.splice(i--, 1);
+  }
+  const m = [p[0]]; for (let i = 1; i < p.length; i++) { const L = d(p[i - 1], p[i]), n = Math.max(1, Math.round(L / 3)); for (let k = 1; k <= n; k++) m.push([p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k / n, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k / n]); }
+  const u = m.length - 1, out = m.map((q, i) => { const w = Math.min(3, i, u - i); let x = 0, y = 0; for (let k = -w; k <= w; k++) { x += m[i + k][0]; y += m[i + k][1]; } return [x / (2 * w + 1), y / (2 * w + 1)]; });
+  const cum = [0]; for (let i = 1; i < out.length; i++) cum.push(cum[i - 1] + d(out[i - 1], out[i]));
+  return {p: out, cum};
+}
+function naLinha(l, s) { s = Math.max(0, Math.min(l.cum[l.cum.length - 1], s)); let a = 0, b = l.cum.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (l.cum[m] <= s) a = m; else b = m; } const k = l.cum[b] > l.cum[a] ? (s - l.cum[a]) / (l.cum[b] - l.cum[a]) : 0; return [l.p[a][0] + (l.p[b][0] - l.p[a][0]) * k, l.p[a][1] + (l.p[b][1] - l.p[a][1]) * k, b]; }
+/* ponto da linha alisada mais perto de (x,y); onde o percurso passa duas vezes perto, fica no troço por onde se vinha */
+function pertoLinha(l, x, y, s0) {
+  let g = {d: Infinity}, v = {d: Infinity};
+  for (let i = 1; i < l.p.length; i++) { const [ax, ay] = l.p[i - 1], dx = l.p[i][0] - ax, dy = l.p[i][1] - ay, L2 = dx * dx + dy * dy; let t = L2 ? ((x - ax) * dx + (y - ay) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t)); const d = Math.hypot(x - ax - t * dx, y - ay - t * dy), s = l.cum[i - 1] + t * Math.sqrt(L2); if (d < g.d) g = {d, s}; if (s0 != null && Math.abs(s - s0) < 80 && d < v.d) v = {d, s}; }
+  return v.d < g.d + 8 ? v : g;
+}
 function modoNav(m) {
   nav.modo = m;
   document.body.classList.toggle('nav-resumo', m === 'resumo'); document.body.classList.toggle('nav-guiar', m === 'guiar');
@@ -2218,7 +2278,8 @@ async function irPara(ll, extra) {
 function desenharRota() {
   const R = nav.R, r = nav.rota, o = nav.o;
   if (nav.linha) nav.camada.removeLayer(nav.linha);
-  const lls = nav.lls = r.pts.map(p => R.ll(p[0], p[1]));
+  nav.liso = alisarRota(r.pts); nav.s = null;
+  const lls = nav.lls = nav.liso.p.map(p => R.ll(p[0], p[1]));
   const guiar = nav.modo === 'guiar';
   nav.resto = L.polyline(lls, {color: '#1a73e8', weight: guiar ? 9 : 6, opacity: 1, interactive: false});
   nav.linha = L.layerGroup([
@@ -2352,7 +2413,7 @@ function camara(ll, rumo) {
   rodarMapa(roda, rumo);
   const z = 17, k = innerHeight * (roda ? 0.13 : 0.18), g = (rumo || 0) * Math.PI / 180;
   const pt = map.project(ll, z).add(L.point(Math.sin(g) * k, -Math.cos(g) * k + (roda ? 0 : 40)));
-  map.setView(map.unproject(pt, z), z, {animate: true, duration: .8});
+  map.setView(map.unproject(pt, z), z, {animate: true, duration: 1, pan: {easeLinearity: 1}});
 }
 function navAtualizar() {
   if (!nav || nav.modo !== 'guiar') return;
@@ -2370,13 +2431,16 @@ function navAtualizar() {
     const d = Math.hypot(x - ax - t * dx, y - ay - t * dy); if (d < best.d) best = {d, s: cum[i - 1] + t * Math.sqrt(L2), i, px: ax + t * dx, py: ay + t * dy, g: Math.atan2(dx, dy) * 180 / Math.PI};
   }
   const ao = best.s, fora = best.d;
-  // seta da posição: direção do caminho (ou do movimento, fora dele)
-  let rumo = best.g;
-  if (fora > 25) { const u = nav.ultimo; if (u && Math.hypot(x - u[0], y - u[1]) > 4) rumo = Math.atan2(x - u[0], y - u[1]) * 180 / Math.PI; else rumo = nav.rumo || 0; }
+  // o carro anda em cima do percurso (até à margem de erro do GPS) e vira com a estrada: a direção é a de uns metros atrás até uns metros à frente, e muda aos poucos
+  const li = nav.liso, pl = pertoLinha(li, x, y, nav.s), preso = pl.d <= Math.max(12, Math.min(pos.acc || 0, 25)); nav.s = pl.s;
+  let rumo = nav.rumo ?? null, alvo = null, onde = [x, y], prox0 = null;
+  if (preso) { const c = naLinha(li, pl.s), t0 = naLinha(li, pl.s - 10), t1 = naLinha(li, pl.s + 20); onde = c; prox0 = c[2]; alvo = Math.atan2(t1[0] - t0[0], t1[1] - t0[1]) * 180 / Math.PI; }
+  else { const u = nav.ultimo; if (u && Math.hypot(x - u[0], y - u[1]) > 4) alvo = Math.atan2(x - u[0], y - u[1]) * 180 / Math.PI; }
   if (!nav.ultimo || Math.hypot(x - nav.ultimo[0], y - nav.ultimo[1]) > 4) nav.ultimo = [x, y];
-  nav.rumo = rumo;
-  if (meMk) { meMk.setIcon(iconeSeta(rumo)); if (meCirc) meCirc.setStyle({opacity: 0, fillOpacity: .08}); }
-  camara(L.latLng(pos.lat, pos.lng), rumo);
+  if (rumo === null) rumo = alvo ?? best.g; else if (alvo !== null) { const df = (((alvo - rumo) % 360) + 540) % 360 - 180; if (Math.abs(df) > 2) rumo += Math.abs(df) > 100 ? df : df * .5; }
+  nav.rumo = rumo; nav.onde = L.latLng(R.ll(onde[0], onde[1]));
+  if (meMk) { meMk.setLatLng(nav.onde); porCarro(rumo); if (meCirc) meCirc.setStyle({opacity: 0, fillOpacity: .08}); }
+  camara(nav.onde, rumo);
   if (nav.origem && !nav.seguido) {
     if (fora <= 40 && pos.acc < 40) nav.seguido = true;
     else { const p1 = nav.ind.lst[0]; mostrar('Vá até ao início do percurso', 'fica a ' + fmtDist(map.distance([pos.lat, pos.lng], nav.o))); resumo(r.entrada + nav.total + r.saida); return; }
@@ -2384,7 +2448,7 @@ function navAtualizar() {
   // saiu do percurso: recalcula a partir da posição do GPS
   if (fora > 40 && ao > 30 && pos.acc < 40) { if (++nav.fora >= 3) { toast('A recalcular o percurso…'); falar('A recalcular'); nav.origem = null; limparOrigem(); $('navDe').style.display = 'none'; return calcularNav(); } } else nav.fora = 0;
   // parte do percurso que falta
-  nav.resto.setLatLngs([R.ll(best.px, best.py)].concat(nav.lls.slice(best.i)));
+  if (prox0 !== null) nav.resto.setLatLngs([nav.onde].concat(nav.lls.slice(prox0)));
   const [dx0, dy0] = R.xy(nav.dest[1], nav.dest[0]), aoDestino = Math.hypot(x - dx0, y - dy0);
   const resto = nav.total - ao < 15 ? aoDestino : Math.max(0, nav.total - ao) + r.saida;
   const prox = nav.ind.lst.find(v => v.d > ao + 8) || nav.ind.lst[nav.ind.lst.length - 1];
@@ -2402,15 +2466,15 @@ function terminarNav(silencio) {
   if (!nav) return;
   map.removeLayer(nav.camada); nav = null; if (!silencio) { limparOrigem(); origemDlg = null; } rodarMapa(false);
   $('nav').classList.remove('on'); document.body.classList.remove('navegar', 'nav-resumo', 'nav-guiar', 'nav-solto');
-  if (meMk) { meMk.setIcon(iconeMe()); if (meCirc) meCirc.setStyle({opacity: 1, fillOpacity: .15}); }
+  if (meMk) { if (pos) meMk.setLatLng([pos.lat, pos.lng]); if (meCirc) meCirc.setStyle({opacity: 1, fillOpacity: .15}); }
   if (wake && !rec) { try { wake.release(); } catch (e) {} wake = null; }
   if (!silencio) try { speechSynthesis.cancel(); } catch (e) {}
 }
 $('bNavFim').onclick = () => terminarNav();
 $('bNavIr').onclick = () => comecarNav();
 $('bNavVer').onclick = () => { soltar(true); verPercurso(); };
-$('bNavRodar').onclick = () => { rodarOn = !rodarOn; ls.set('np_rodar', rodarOn); $('bNavRodar').classList.toggle('off', !rodarOn); $('bNavRodar').textContent = rodarOn ? '🧭 Rodar' : '⬆ Norte'; if (!rodarOn) rodarMapa(false); if (pos && nav) camara(L.latLng(pos.lat, pos.lng), nav.rumo); };
-$('bNavCentrar').onclick = () => { soltar(false); if (pos) camara(L.latLng(pos.lat, pos.lng), nav.rumo); };
+$('bNavRodar').onclick = () => { rodarOn = !rodarOn; ls.set('np_rodar', rodarOn); $('bNavRodar').classList.toggle('off', !rodarOn); $('bNavRodar').textContent = rodarOn ? '🧭 Rodar' : '⬆ Norte'; if (!rodarOn) rodarMapa(false); if (pos && nav) camara(nav.onde || L.latLng(pos.lat, pos.lng), nav.rumo); };
+$('bNavCentrar').onclick = () => { soltar(false); if (pos) camara(nav.onde || L.latLng(pos.lat, pos.lng), nav.rumo); };
 map.on('dragstart', () => { if (nav && nav.modo === 'guiar') soltar(true); });
 $('bNavAqui').onclick = () => { if (!nav) return; const d = nav.dest; limparOrigem(); irPara(L.latLng(d[0], d[1]), {alvos: nav.alvos, nome: nav.nome, pontas: nav.pontas}); };
 $('bNavVoz').onclick = () => { navVoz = !navVoz; ls.set('np_voz', navVoz); $('bNavVoz').classList.toggle('off', !navVoz); if (navVoz) falar('Voz ligada'); else try { speechSynthesis.cancel(); } catch (e) {} };
@@ -2593,7 +2657,7 @@ $('bCentro').onclick = centrar;
 /* ---------- Arranque ---------- */
 async function arrancar() {
   if (VISITA ? !ls.get('np_sessao', '') : !ls.get('np_chave', '')) { $('loading').style.display = 'none'; if (VISITA) mostrarEntrada(); else pedirChave(false); return; }
-  const config = () => api('config').then(cfg => { ls.set('np_config', cfg); CENTRO = cfg.centro; SAT_CAIXA = cfg.caixa; EU = cfg.eu || null; ls.set('np_eu', EU); atualizarConta(); });
+  const config = () => api('config').then(cfg => { ls.set('np_config', cfg); CENTRO = cfg.centro; SAT_CAIXA = cfg.caixa; EU = cfg.eu || null; ls.set('np_eu', EU); atualizarConta(); if (meMk) meMk.setIcon(iconeCarro()); });
   // abrir já com o que está guardado neste aparelho; as novidades chegam logo a seguir, em fundo
   const rapido = !!(ls.get('np_eu', null) && ls.get('np_cat', []).length && ls.get('np_config', null));
   if (rapido) {
