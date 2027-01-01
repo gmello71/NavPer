@@ -1323,7 +1323,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '1 jan 2027 (b)';
+const VERSAO_APP = '1 jan 2027 (c)';
 $('versao').textContent += ' · versão de ' + VERSAO_APP; // dentro da GestPer não aparece: lá a versão é só uma, a da app completa
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
@@ -1907,7 +1907,7 @@ function editarLinha(c, f, ondeLL) {
   editarPontos(pts, ondeLL, novo => {
     const v = (c.fc.features.find(x => id && x.properties && x.properties._id === id)) || f;
     if (novo) {
-      const geo = geomTrocos(novo); if (!geo) { textoPts('Uma linha precisa de pelo menos 2 pontos. Para a apagar toda, saia e toque em Apagar.'); return false; }
+      const geo = geomTrocos(novo); if (!geo) { confirmar('Não ficam pontos que cheguem para uma linha. Apagar a linha toda?', 'Apagar a linha', () => { fimPts(); if (c.visivel && c.grupo) c.grupo.addTo(map); apagarFt(c, v); toast('Linha apagada.'); }); return false; }
       const fica = [].concat(...trocosDe(novo).filter(t => t.length > 1)), p = v.properties;
       v.geometry = geo; if (p.comprimento_m != null) p.comprimento_m = Math.round(comprTrocos(fica));
       if (pr) p.pontos_precisao = fica.map(x => x[2]); else delete p.pontos_precisao; if (tp) p.pontos_tempo = fica.map(x => x[3]); else delete p.pontos_tempo;
