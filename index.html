@@ -1323,7 +1323,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '1 jan 2027 (a)';
+const VERSAO_APP = '1 jan 2027 (b)';
 $('versao').textContent += ' · versão de ' + VERSAO_APP; // dentro da GestPer não aparece: lá a versão é só uma, a da app completa
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
@@ -1799,11 +1799,22 @@ $('bMarcar').onclick = () => {
   juntar(pos);
 };
 function juntar(p) { const n = [+p.lat.toFixed(7), +p.lng.toFixed(7), Math.round(p.acc), Date.now()]; if (rec.corte && rec.pts.length) n.push(1); rec.corte = false; rec.pts.push(n); ls.set('np_rec', rec); desenharRec(); }
+/* saltos do GPS: mais de 30 m a mais de 150 km/h não é andar de carro */
+let salto = null;
+const impossivel = (u, p, t) => { if (!u[3]) return false; const d = distM(u, [p.lat, p.lng]); return d > 30 && d / Math.max(1, (t - u[3]) / 1000) > 42; };
 function novaPosicao() {
   if (!rec) return;
   $('sAcc').textContent = '±' + Math.round(pos.acc) + ' m';
-  if (rec.modo !== 'auto' || rec.pausa || pos.acc > MAX_ACC) return;
+  if (rec.modo !== 'auto' || rec.pausa || pos.acc > MAX_ACC) { salto = null; return; }
   const u = rec.pts[rec.pts.length - 1];
+  if (u && !rec.corte && impossivel(u, pos, Date.now())) {
+    const so = rec.pts.length === 1 || u[4]; // o troço só tem um ponto: o errado é esse (primeira posição do GPS)
+    if (so) { rec.pts.pop(); if (u[4]) rec.corte = true; salto = null; juntar(pos); return; }
+    // a meio: espera-se pela posição seguinte; só se aceita o sítio novo se ela o confirmar, e sem o ligar ao anterior
+    if (salto && !impossivel(salto, pos, Date.now())) { salto.push(1); if (salto.length > 5) { salto = null; rec.corte = true; juntar(pos); return; } } else salto = [pos.lat, pos.lng, Math.round(pos.acc), Date.now()];
+    return;
+  }
+  salto = null;
   if (!u || rec.corte || distM(u, [pos.lat, pos.lng]) >= Math.max(MIN_DIST, pos.acc / 3)) juntar(pos);
 }
 function desenharRec() {
