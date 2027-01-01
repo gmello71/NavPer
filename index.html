@@ -266,6 +266,7 @@ body.editar #rec{bottom:calc(env(safe-area-inset-bottom) + 118px)}
 <div id="gpsinfo"></div>
 <div id="pref"><p id="prefTxt" role="status"></p><div><button id="bPrefNo">Cancelar</button><button id="bPrefVoltar">Desfazer</button><button id="bPrefOk" class="pri">Guardar</button></div></div>
 <div id="epts"><p id="eptsTxt" role="status"></p>
+  <div class="row" id="epAj" style="margin-bottom:8px"><button id="bEpAj">Ajustar ao caminho da fotografia</button></div>
   <div class="row"><button id="bEpDel" class="dan">Apagar ponto</button><button id="bEpTroco">Apagar um troço</button><button id="bEpMais">Acrescentar ponto</button></div>
   <div class="row"><button id="bEpNo">Cancelar</button><button id="bEpVoltar">Desfazer</button><button id="bEpOk" class="pri">Guardar</button></div></div>
 <div id="dica"><span id="dicaTxt">Toque no mapa onde quer pôr o ponto.</span><button id="bDicaNo">Cancelar</button></div>
@@ -692,8 +693,8 @@ function empilhar() { // a ordem da lista "No mapa" (de cima para baixo) é a or
     c.grupo.eachLayer(l => { if (l.setZIndexOffset) l.setZIndexOffset(k * 1000); else if (l.bringToFront && l._map) l.bringToFront(); });
   });
 }
-const ESCONDER = /^(forma|_id|GlobalID.*|OBJECTID.*|esri.*|Shape__.*|Ficheiro_Origem|ficheiro_origem|Creator|Editor|CreationDate|EditDate|longitude|latitude|Longitude|Latitude|centro_lon|centro_lat|criado_por|editado_por|recebido|editado_recebido|pontos_precisao|pontos_tempo)$/;
-const ROT = {nome:'Nome', descricao:'Descrição', outros_nomes:'Outros nomes', nota:'Nota', criado:'Criado em', editado:'Alterado em', criado_por_nome:'Criado por', editado_por_nome:'Alterado por', metodo:'Método', precisao:'Precisão média', inicio:'Início'};
+const ESCONDER = /^(forma|_id|GlobalID.*|OBJECTID.*|esri.*|Shape__.*|Ficheiro_Origem|ficheiro_origem|Creator|Editor|CreationDate|EditDate|longitude|latitude|Longitude|Latitude|centro_lon|centro_lat|criado_por|editado_por|recebido|editado_recebido|pontos_precisao|pontos_tempo|pontos_gps|duvidas)$/;
+const ROT = {nome:'Nome', descricao:'Descrição', outros_nomes:'Outros nomes', nota:'Nota', criado:'Criado em', editado:'Alterado em', criado_por_nome:'Criado por', editado_por_nome:'Alterado por', metodo:'Método', precisao:'Precisão média', inicio:'Início', largura_m:'Largura aproximada (m)', largura_min_m:'Largura no mais estreito (m)', duvidas_m:'Por confirmar (m)'};
 function popupHtml(c, f, daForma) {
   const p = f.properties || {}, temForma = f.geometry.type === 'Point' && p.forma && p.forma.type;
   const tit = p.nome || p.Nome || p.Collarum || (p.Comedouro != null ? 'Comedouro ' + p.Comedouro : '') || p.ID || nomeBonito(c.info);
@@ -1323,7 +1324,7 @@ function confirmarApagarCamada(c, n) {
 
 /* ---------- Ver o que os outros gravaram (atualiza sozinho) ---------- */
 let aAtualizar = false;
-const VERSAO_APP = '1 jan 2027 (c)';
+const VERSAO_APP = '1 jan 2027 (d)';
 $('versao').textContent += ' · versão de ' + VERSAO_APP; // dentro da GestPer não aparece: lá a versão é só uma, a da app completa
 async function versaoNova() { // há uma versão nova da app no site?
   try { const t = await fetch(location.pathname, {cache: 'no-store'}).then(r => r.text()); const m = t.match(/const VERSAO_APP = '([^']+)'/); return m && m[1] !== VERSAO_APP ? m[1] : null; } catch (e) { return null; }
@@ -1847,12 +1848,12 @@ $('bFim').onclick = () => {
 /* ---------- Editar os pontos de uma linha: a que se está a gravar ou uma já gravada. Arrastar muda de sítio; tocar escolhe. ---------- */
 let ePts = null;
 const EP_MAX = 250; // pegas à vista de uma vez; com mais do que isto pede-se para aproximar
-function editarPontos(pts, ondeLL, guardar) {
+function editarPontos(pts, ondeLL, guardar, ajuste) {
   if (ePts || emEdicao) return;
   map.closePopup(); emEdicao = {pontos: true}; // os outros toques no mapa ficam parados
   seguir = false; $('bGps').classList.remove('on'); if (nav) soltar(true);
-  ePts = {pts: JSON.parse(JSON.stringify(pts)), hist: [], sel: -1, ate: false, guardar, g: L.layerGroup().addTo(map), linha: L.polyline([], {color: '#ff3b30', weight: 4, interactive: false}).addTo(map)};
-  document.body.classList.add('epts'); map.on('moveend', pegasPts);
+  ePts = {pts: JSON.parse(JSON.stringify(pts)), hist: [], sel: -1, ate: false, guardar, ajuste, g: L.layerGroup().addTo(map), linha: L.polyline([], {color: '#ff3b30', weight: 4, interactive: false}).addTo(map)};
+  $('epAj').style.display = ajuste ? '' : 'none'; document.body.classList.add('epts'); map.on('moveend', pegasPts);
   const z = Math.max(map.getZoom(), 18); map.setView(ondeLL || [pts[pts.length - 1][0], pts[pts.length - 1][1]], z, {animate: false}); verPts();
 }
 function linhaPts() { ePts.linha.setLatLngs(trocosDe(ePts.pts).map(t => t.map(p => [p[0], p[1]]))); }
@@ -1876,7 +1877,7 @@ function pegasPts() {
   });
   if (antes !== e.cheio) textoPts();
 }
-function guardaHist() { ePts.hist.push(JSON.stringify(ePts.pts)); if (ePts.hist.length > 40) ePts.hist.shift(); }
+function guardaHist() { if (ePts.marcas) { map.removeLayer(ePts.marcas); ePts.marcas = null; } ePts.hist.push(JSON.stringify(ePts.pts)); if (ePts.hist.length > 40) ePts.hist.shift(); }
 function apagarTroco(a, b) { // apaga de a até b; o que fica dos dois lados não se liga
   const e = ePts; if (a > b) [a, b] = [b, a]; guardaHist();
   e.pts.splice(a, b - a + 1); if (a && e.pts[a]) e.pts[a][4] = 1; else if (e.pts[a]) e.pts[a].length = Math.min(4, e.pts[a].length);
@@ -1889,32 +1890,153 @@ $('bEpMais').onclick = () => { // a meio caminho do ponto seguinte do mesmo tro�
   const o = s ? e.pts[k + 1] : e.pts[k - 1], i = s ? k + 1 : k; guardaHist();
   e.pts.splice(i, 0, [+((p[0] + o[0]) / 2).toFixed(7), +((p[1] + o[1]) / 2).toFixed(7), Math.max(p[2] || 0, o[2] || 0), p[3] && o[3] ? Math.round((p[3] + o[3]) / 2) : 0]); e.sel = i; verPts('Ponto novo, a vermelho. Arraste-o para o sítio certo.');
 };
-$('bEpVoltar').onclick = () => { const h = ePts.hist.pop(); if (h) { ePts.pts = JSON.parse(h); ePts.sel = -1; ePts.ate = false; verPts(); } };
-function fimPts() { map.off('moveend', pegasPts); map.removeLayer(ePts.g); map.removeLayer(ePts.linha); ePts = null; emEdicao = null; document.body.classList.remove('epts'); }
+$('bEpVoltar').onclick = () => { const h = ePts.hist.pop(); if (h) { if (ePts.marcas) { map.removeLayer(ePts.marcas); ePts.marcas = null; } ePts.larg = null; ePts.pts = JSON.parse(h); ePts.sel = -1; ePts.ate = false; verPts(); } };
+function fimPts() { map.off('moveend', pegasPts); map.removeLayer(ePts.g); map.removeLayer(ePts.linha); if (ePts.marcas) map.removeLayer(ePts.marcas); ePts = null; emEdicao = null; document.body.classList.remove('epts'); const d = depoisPts; depoisPts = null; if (d) setTimeout(d, 300); }
+let depoisPts = null; // o que se pergunta depois de fechar o editor
 $('bEpNo').onclick = () => { const f = () => { const g = ePts.guardar; fimPts(); g(null); }; ePts.hist.length ? confirmar('Sair sem guardar o que mudou?', 'Sair sem guardar', f) : f(); };
-$('bEpOk').onclick = () => { const {pts, guardar} = ePts; if (guardar(pts) !== false) fimPts(); };
+$('bEpOk').onclick = () => { const {pts, guardar, larg} = ePts; if (guardar(pts, larg) !== false) fimPts(); };
+
+/* ---------- Ajustar um percurso ao caminho que se vê na fotografia ----------
+   Trabalha em píxeis do zoom 19 (0,24 m). Para cada sítio ao longo da gravação lê-se uma faixa de lado a lado e procura-se, de ponta a ponta, a linha que passa melhor por terra batida sem fugir ao GPS. */
+const AJ = {z: 19, lado: 11, passo: 1.5}; // metros
+const ajPx = c => { const n = 256 * 2 ** AJ.z, a = c[1] * Math.PI / 180; return [(c[0] + 180) / 360 * n, (1 - Math.log(Math.tan(a) + 1 / Math.cos(a)) / Math.PI) / 2 * n]; };
+const ajLL = p => { const n = 256 * 2 ** AJ.z; return [+(p[0] / n * 360 - 180).toFixed(7), +(Math.atan(Math.sinh(Math.PI * (1 - 2 * p[1] / n))) * 180 / Math.PI).toFixed(7)]; };
+function ajLinha(q, passo) { // pontos de passo em passo (px), com a distância ao longo da linha
+  const o = [], s = [0]; for (let i = 1; i < q.length; i++) s.push(s[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
+  const L = s[s.length - 1], n = Math.max(2, Math.round(L / passo)); let k = 0;
+  for (let i = 0; i <= n; i++) { const d = L * i / n; while (k < q.length - 2 && s[k + 1] < d) k++; const t = s[k + 1] > s[k] ? (d - s[k]) / (s[k + 1] - s[k]) : 0; o.push([q[k][0] + (q[k + 1][0] - q[k][0]) * t, q[k][1] + (q[k + 1][1] - q[k][1]) * t]); }
+  return o;
+}
+function ajSuave(p, r) { return p.map((x, i) => { let a = 0, b = 0, w = 0; for (let j = Math.max(0, i - r); j <= Math.min(p.length - 1, i + r); j++) { const k = r + 1 - Math.abs(i - j); a += p[j][0] * k; b += p[j][1] * k; w += k; } return [a / w, b / w]; }); }
+/* cor(x, y) → [r, g, b] ou null; outras = outras gravações do mesmo caminho, em píxeis */
+function ajustar(coords, cor, mpp, outras, propria) {
+  const passo = AJ.passo / mpp, H = Math.round(AJ.lado / mpp), base = ajSuave(ajLinha(coords.map(ajPx), passo), 4), N = base.length, W = 2 * H + 1;
+  const nor = base.map((_, i) => { const a = base[Math.max(0, i - 2)], b = base[Math.min(N - 1, i + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
+  const em = (i, d) => [base[i][0] + nor[i][0] * d, base[i][1] + nor[i][1] * d];
+  // "terra": claro e quente; árvores e erva escura ficam perto de 0
+  const T = base.map((_, i) => { const l = new Float32Array(W); for (let d = -H; d <= H; d++) { const q = em(i, d), c = cor(q[0], q[1]); l[d + H] = c ? Math.max(0, Math.min(1, ((c[0] - c[2]) * .9 + (c[0] - 105) * .55) / 90)) : 0; } return l; });
+  // média ao longo do caminho (o caminho é comprido; uma mancha de terra não é)
+  const R = 3, S = T.map((_, i) => { const l = new Float32Array(W); let n = 0; for (let k = Math.max(0, i - R); k <= Math.min(N - 1, i + R); k++) { n++; for (let d = 0; d < W; d++) l[d] += T[k][d]; } for (let d = 0; d < W; d++) l[d] /= n; return l; });
+  const sm = (l, r) => { const a = new Float32Array(W + 1), o = new Float32Array(W); for (let d = 0; d < W; d++) a[d + 1] = a[d] + l[d]; for (let d = 0; d < W; d++) { const x = Math.max(0, d - r), y = Math.min(W - 1, d + r); o[d] = (a[y + 1] - a[x]) / (y - x + 1); } return o; };
+  const meio = Math.round(1.3 / mpp), fora = Math.round(2.6 / mpp);
+  // centro do GPS em cada sítio: a média desta gravação com as outras que passam perto
+  const gps = base.map((b, i) => { const v = propria ? [] : [0]; // se vier o GPS original desta linha, conta esse e não a linha já mexida
+    (outras || []).forEach(o => { let m = null; for (let k = 1; k < o.length; k++) { const u = o[k - 1], w = o[k], a = (u[0] - b[0]) * (base[Math.min(N - 1, i + 1)][0] - base[Math.max(0, i - 1)][0]) + (u[1] - b[1]) * (base[Math.min(N - 1, i + 1)][1] - base[Math.max(0, i - 1)][1]), c = (w[0] - b[0]) * (base[Math.min(N - 1, i + 1)][0] - base[Math.max(0, i - 1)][0]) + (w[1] - b[1]) * (base[Math.min(N - 1, i + 1)][1] - base[Math.max(0, i - 1)][1]); if (a * c > 0 || a === c) continue; const t = a / (a - c), q = [u[0] + (w[0] - u[0]) * t, u[1] + (w[1] - u[1]) * t], d = (q[0] - b[0]) * nor[i][0] + (q[1] - b[1]) * nor[i][1]; if (Math.abs((w[0] - u[0]) * nor[i][0] + (w[1] - u[1]) * nor[i][1]) < .5 * Math.hypot(w[0] - u[0], w[1] - u[1]) && Math.abs(d) < H && (m === null || Math.abs(d) < Math.abs(m))) m = d; } if (m !== null) v.push(m); }); if (!v.length) v.push(0); const c = v.reduce((s, x) => s + x, 0) / v.length; return {c, n: v.length, sd: Math.sqrt(v.reduce((s, x) => s + (x - c) ** 2, 0) / v.length) * mpp}; });
+  const C = S.map((l, i) => { const a = sm(l, meio), b = sm(l, fora), o = new Float32Array(W), sg = 4.5 / mpp / Math.sqrt(Math.min(gps[i].n, 4)); for (let d = 0; d < W; d++) { const crista = a[d] + .8 * (a[d] - b[d]), g = (d - H - gps[i].c) / sg; o[d] = -2.2 * crista + .28 * g * g; } return o; });
+  // caminho mais barato de ponta a ponta, com mudanças de lado suaves
+  const J = Math.max(1, Math.round(.6 / mpp)), ac = [C[0].slice()], de = []; 
+  for (let i = 1; i < N; i++) { const l = new Float32Array(W), p = new Int16Array(W); for (let d = 0; d < W; d++) { let m = 1e9, mk = d; for (let j = -J; j <= J; j++) { const k = d + j; if (k < 0 || k >= W) continue; const v = ac[i - 1][k] + .9 * (j / J) * (j / J); if (v < m) { m = v; mk = k; } } l[d] = m + C[i][d]; p[d] = mk; } ac.push(l); de.push(p); }
+  let d = 0; for (let k = 1; k < W; k++) if (ac[N - 1][k] < ac[N - 1][d]) d = k;
+  const off = [d]; for (let i = N - 1; i > 0; i--) { d = de[i - 1][d]; off.unshift(d); }
+  // certeza: quanto pior seria o melhor traçado que passasse a mais de 2,5 m deste (dois caminhos lado a lado, terra larga, árvores)
+  const tr = C.map(c => c.slice()); for (let i = N - 2; i >= 0; i--) for (let d = 0; d < W; d++) { let m = 1e9; for (let j = -J; j <= J; j++) { const k = d + j; if (k < 0 || k >= W) continue; const v = tr[i + 1][k] + .9 * (j / J) * (j / J); if (v < m) m = v; } tr[i][d] = m + C[i][d]; }
+  const longe = Math.round(2.5 / mpp), folga = off.map((o, i) => { let m = 1e9; for (let d = 0; d < W; d++) if (Math.abs(d - o) > longe) m = Math.min(m, ac[i][d] + tr[i][d] - C[i][d]); return m - (ac[i][o] + tr[i][o] - C[i][o]); });
+  const ve = off.map((o, i) => S[i][o] >= .3);
+  // largura: até onde a terra se mantém clara para cada lado do eixo
+  const larg = off.map((o, i) => { const l = S[i], t = l[o] * .55; if (!ve[i] || l[o] < .35) return null; let a = o, b = o; while (a > 0 && l[a - 1] > t) a--; while (b < W - 1 && l[b + 1] > t) b++; return a === 0 || b === W - 1 ? null : (b - a + 1) * mpp; });
+  // onde há certeza usa-se a fotografia; onde não há, fica o GPS (a média, se houver várias gravações)
+  let ok = off.map((o, i) => ve[i] && folga[i] >= (larg[i] && larg[i] <= 10 ? 4.5 : 6));
+  const corre = (v, x, f) => { for (let i = 0; i < N; i++) if (v[i] === x) { let b = i; while (b < N && v[b] === x) b++; f(i, b); i = b; } };
+  corre(ok.slice(), true, (a, b) => { if (b - a < 6) ok.fill(false, a, b); });
+  const fim = off.map((o, i) => ok[i] ? o : Math.round(gps[i].c) + H), duv = ok.map(x => !x);
+  corre(ok.slice(), false, (a, b) => {
+    const u = a > 0 ? off[a - 1] : null, v = b < N ? off[b] : null;
+    if (u !== null && v !== null && b - a <= 8 && Math.abs(u - v) * mpp < 2) { for (let k = a; k < b; k++) { fim[k] = u + (v - u) * (k - a + 1) / (b - a + 1); duv[k] = false; } return; } // falha curta: segue a direito
+    const R2 = Math.min(6, Math.floor((b - a) / 2)); for (let k = a; k < b; k++) { let x = fim[k]; if (u !== null && k - a < R2) x = u + (x - u) * (k - a + 1) / (R2 + 1); if (v !== null && b - 1 - k < R2) x = v + (x - v) * (b - k) / (R2 + 1); fim[k] = x; if (gps[k].n >= 3 && gps[k].sd < 1.5) duv[k] = false; }
+  });
+  const visto = ve.map(v => v ? 1 : 0), ls = ajSuave(fim.map((o, i) => em(i, o - H)), 3);
+  return {px: ls, duv,  visto, folga, larg, n: gps.map(g => g.n)};
+}
+
+/* fotografia da Esri, lida só à volta do percurso */
+async function ajFotos(linhas) {
+  const N = 2 ** AJ.z, quero = new Set(), T = {}, m = 50; // 50 px ≈ 12 m para cada lado
+  linhas.forEach(l => ajLinha(l.map(ajPx), 40).forEach(p => { for (const dx of [-m, m]) for (const dy of [-m, m]) quero.add(Math.floor((p[0] + dx) / 256) + '/' + Math.floor((p[1] + dy) / 256)); }));
+  const fila = [...quero]; if (fila.length > 900) throw new Error('O percurso é demasiado comprido para ajustar de uma vez.');
+  let maus = 0; const um = async () => { let k; while ((k = fila.pop())) try { const [x, y] = k.split('/'), r = await fetch(SAT_URL.replace('{z}', AJ.z).replace('{y}', y).replace('{x}', x), {mode: 'cors'}); if (!r.ok) throw 0; const b = await createImageBitmap(await r.blob()), c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(b, 0, 0, 256, 256); T[k] = g.getImageData(0, 0, 256, 256).data; } catch (e) { maus++; } };
+  await Promise.all(Array.from({length: 10}, um));
+  if (maus > quero.size * .1) throw new Error('Não consegui ler a fotografia. É preciso rede.');
+  return (x, y) => { const a = Math.floor(x / 256), b = Math.floor(y / 256), t = T[a + '/' + b]; if (!t) return null; const i = ((Math.floor(y) - b * 256) * 256 + Math.floor(x) - a * 256) * 4; return [t[i], t[i + 1], t[i + 2]]; };
+}
+/* tira os pontos a mais sem mexer na linha (fica a menos de tol px) */
+function ajSimples(p, tol) { const fica = new Uint8Array(p.length); fica[0] = fica[p.length - 1] = 1; const q = [[0, p.length - 1]]; while (q.length) { const [a, b] = q.pop(), dx = p[b][0] - p[a][0], dy = p[b][1] - p[a][1], l = Math.hypot(dx, dy) || 1; let m = 0, k = -1; for (let i = a + 1; i < b; i++) { const d = Math.abs((p[i][0] - p[a][0]) * dy - (p[i][1] - p[a][1]) * dx) / l; if (d > m) { m = d; k = i; } } if (k > 0 && (m > tol || b - a > 14)) { if (m <= tol) k = (a + b) >> 1; fica[k] = 1; q.push([a, k], [k, b]); } } return p.map((_, i) => i).filter(i => fica[i]); }
+/* pts do editor → {pts, larg, semVer: troços que as árvores tapam, outras: quantas gravações entraram} */
+/* pontas: uma ponta a poucos metros de outro caminho é um cruzamento. Fica mesmo em cima dele, senão a navegação não passa. */
+function ajPonta(p, antes, viz) { // p e antes: [lat, lng]; devolve {q:[lat,lng], d} do sítio a que se liga, ou {longe:d}
+  const kx = Math.cos(p[0] * Math.PI / 180) * 111320, ky = 110540; let b = null;
+  viz.forEach(l => { for (let i = 1; i < l.length; i++) { const ax = (l[i - 1][0] - p[1]) * kx, ay = (l[i - 1][1] - p[0]) * ky, dx = (l[i][0] - l[i - 1][0]) * kx, dy = (l[i][1] - l[i - 1][1]) * ky; if (Math.abs(ax) > 400 || Math.abs(ay) > 400) continue; const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1))), x = ax + t * dx, y = ay + t * dy, d = Math.hypot(x, y); if (!b || d < b.d) b = {d, x, y}; } });
+  if (!b || b.d > 12) return null;
+  const ux = (p[1] - antes[1]) * kx, uy = (p[0] - antes[0]) * ky, co = (ux * b.x + uy * b.y) / ((Math.hypot(ux, uy) || 1) * (b.d || 1));
+  return b.d <= 6 || co > .5 ? {q: [+(p[0] + b.y / ky).toFixed(7), +(p[1] + b.x / kx).toFixed(7)], d: b.d} : {longe: b.d};
+}
+async function ajustarPts(pts, outras, viz) {
+  const tr = trocosDe(pts), co = tr.map(t => t.map(p => [p[1], p[0]])), longos = co.filter(c => c.length > 1); if (!longos.length) throw new Error('São precisos pelo menos 2 pontos.');
+  const cor = await ajFotos(longos), mpp = 40075016.686 / (256 * 2 ** AJ.z) * Math.cos(pts[0][0] * Math.PI / 180), out = outras.map(l => l.map(ajPx));
+  const novo = [], semVer = [], LA = []; let nOut = 1, tap = 0, ligou = 0, solta = 0;
+  tr.forEach((t, k) => {
+    const velho = t.map((p, i) => { const q = p.slice(0, 4); if (k && !i) q.push(1); return q; });
+    if (co[k].length < 2 || compr(t) < 15) { novo.push(...velho); return; }
+    const r = ajustar(co[k], cor, mpp, out, !!outras.propria), N = r.px.length, s = [0]; for (let i = 1; i < t.length; i++) s.push(s[i - 1] + distM([t[i - 1][0], t[i - 1][1]], [t[i][0], t[i][1]]));
+    const val = (i, j) => { const d = s[s.length - 1] * i / (N - 1); let m = 1; while (m < s.length - 1 && s[m] < d) m++; const u = s[m] > s[m - 1] ? (d - s[m - 1]) / (s[m] - s[m - 1]) : 0, a = t[m - 1][j] || 0, b = t[m][j] || 0; return Math.round(a + (b - a) * u); };
+    const ns = ajSimples(r.px, .3 / mpp).map(i => { const c = ajLL(r.px[i]); return [c[1], c[0], val(i, 2), val(i, 3)]; });
+    [0, 1].forEach(f => { const m = ns.length - 1, p = ns[f ? m : 0], a = ns[f ? Math.max(0, m - 2) : Math.min(m, 2)], j = ajPonta(p, a, viz || []); if (!j) return; if (!j.q) { solta = Math.max(solta, j.longe); return; } ligou++; if (j.d < .2) { p[0] = j.q[0]; p[1] = j.q[1]; } else { const q = [j.q[0], j.q[1], p[2], p[3]]; f ? ns.push(q) : ns.unshift(q); } });
+    if (k) ns[0].push(1); novo.push(...ns);
+    let a = -1; for (let i = 0; i <= N; i++) { const mau = i < N && r.duv[i]; if (mau && a < 0) a = i; if (!mau && a >= 0) { if (i - a > 3) { semVer.push(r.px.slice(a, i).map(p => { const c = ajLL(p); return [c[1], c[0]]; })); tap += (i - a) * AJ.passo; } a = -1; } }
+    r.larg.forEach(x => { if (x) LA.push(x); }); LA.total = (LA.total || 0) + N; nOut = Math.max(nOut, ...r.n);
+  });
+  LA.sort((a, b) => a - b); const q = f => Math.round(LA[Math.floor((LA.length - 1) * f)] * 2) / 2;
+  return {pts: novo, semVer, tapado: Math.round(tap), outras: nOut, ligou, solta: Math.round(solta), larg: LA.length > 20 && LA.length > .4 * LA.total ? {largura_m: q(.5), largura_min_m: q(.1)} : null};
+}
+$('bEpAj').onclick = async () => {
+  const e = ePts, b = $('bEpAj'); if (!e || b.disabled) return; if (!navigator.onLine) { textoPts('Para ler a fotografia é preciso rede.'); return; }
+  if (fundo !== 'sat') porFundo('sat'); // vê-se a mesma fotografia que serve para o ajuste
+  b.disabled = true; b.textContent = 'A ler a fotografia…'; $('bEpOk').disabled = true;
+  try {
+    const aj = e.ajuste(), r = await ajustarPts(e.pts, aj, await aj.viz()); if (ePts !== e) return;
+    guardaHist(); e.pts = r.pts; e.sel = -1; e.ate = false; e.larg = Object.assign({}, r.larg, {duvidas: r.semVer.map(l => l.filter((_, i) => i % 3 === 0 || i === l.length - 1).map(p => [p[1], p[0]])), duvidas_m: r.tapado || undefined});
+    verPts(`Ajustado ao caminho${r.outras > 1 ? `, com a média de ${r.outras} gravações` : ''}.${r.larg ? ` Largura: cerca de ${String(r.larg.largura_m).replace('.', ',')} m.` : ''}${r.tapado ? ` A branco, ${r.tapado} m com dúvida: aí não mexi, e ficam guardados para a próxima passagem.` : ''}${r.solta ? ` Uma ponta ficou a ${r.solta} m de outro caminho: se for um cruzamento, arraste-a até lá.` : ''} Veja a linha e carregue em Guardar, ou em Desfazer.`);
+    if (r.semVer.length) e.marcas = L.polyline(r.semVer, {color: '#fff', weight: 4, dashArray: '2 8', interactive: false}).addTo(map);
+  } catch (x) { if (ePts === e) textoPts(x.message || 'Não consegui ajustar.'); }
+  finally { b.disabled = false; b.textContent = 'Ajustar ao caminho da fotografia'; if (ePts) $('bEpOk').disabled = !ePts.hist.length; }
+};
 $('bEdRec').onclick = () => {
   const auto = rec.modo === 'auto' && !rec.pausa; if (auto) pausaRec(true);
   if (recLinha) map.removeLayer(recLinha); recLinha = null;
   editarPontos(rec.pts, null, pts => { if (pts) { rec.pts = pts; ls.set('np_rec', rec); } desenharRec(); if (rec.pausa) toast('A gravação está em pausa. Toque em Continuar para gravar.'); });
 };
 /* linha já gravada, ou desenhada, numa camada editável */
+const trocosG = g => g.type === 'LineString' ? [g.coordinates] : g.coordinates;
+/* todos os outros caminhos por onde se navega: a rede e as outras gravações */
+async function vizinhos(c, id) { const i = infoCaminhos(), fc = i ? await lerFc(i).catch(() => null) : null; return [].concat(...((fc && fc.features) || []).concat(c.fc.features.filter(x => (x.properties || {})._id !== id)).filter(x => x.geometry && tipoDe(x.geometry) === 'linha').map(x => trocosG(x.geometry))); }
+/* uma gravação nova pode esclarecer dúvidas de caminhos gravados antes: refaz a conta e diz quais melhoraram */
+async function duvidasMelhores(c, nova) {
+  const o = [], N = trocosG(nova.geometry), perto = d => N.some(l => l.some(a => Math.abs(a[1] - d[1]) < 1.2e-4 && Math.abs(a[0] - d[0]) < 1.5e-4));
+  for (const x of c.fc.features) { const p = x.properties || {}; if (x === nova || p._id === nova.properties._id || !p.duvidas || !p.duvidas.some(l => l.some(perto))) continue;
+    try { const pts = []; trocosG(x.geometry).forEach((cs, t) => cs.forEach((q, k) => { const z = [q[1], q[0], 0, 0]; if (t && !k) z.push(1); pts.push(z); }));
+      const out = Object.assign([].concat(p.pontos_gps || [], ...c.fc.features.filter(y => y !== x && y.geometry && (y.properties || {}).metodo === 'gps').map(y => y.properties.pontos_gps || trocosG(y.geometry))), {propria: !!p.pontos_gps});
+      const r = await ajustarPts(pts, out, await vizinhos(c, p._id)); if (r.tapado < .75 * (p.duvidas_m || 1e9)) o.push({f: x, antes: p.duvidas_m, agora: r.tapado, onde: p.duvidas.find(l => l.some(perto))[0]}); } catch (e) {} }
+  return o;
+}
 function editarLinha(c, f, ondeLL) {
   const g = f.geometry, pts = [], p0 = f.properties || {}, n = (g.type === 'LineString' ? [g.coordinates] : g.coordinates).reduce((s, x) => s + x.length, 0);
   const pr = Array.isArray(p0.pontos_precisao) && p0.pontos_precisao.length === n ? p0.pontos_precisao : null, tp = Array.isArray(p0.pontos_tempo) && p0.pontos_tempo.length === n ? p0.pontos_tempo : null;
   (g.type === 'LineString' ? [g.coordinates] : g.coordinates).forEach((cs, t) => cs.forEach((x, k) => { const i = pts.length, q = [x[1], x[0], pr ? pr[i] : 0, tp ? tp[i] : 0]; if (t && !k) q.push(1); pts.push(q); }));
   const id = p0._id; if (c.grupo) map.removeLayer(c.grupo);
-  editarPontos(pts, ondeLL, novo => {
+  const gpsAntes = p0.pontos_gps || trocosG(g);
+  // as outras gravações da mesma camada, sempre como o GPS as deu, e a desta linha antes de qualquer ajuste
+  const ajuste = () => Object.assign([].concat(p0.pontos_gps || [], ...c.fc.features.filter(x => x !== f && (x.properties || {})._id !== id && x.geometry && tipoDe(x.geometry) === 'linha' && (x.properties || {}).metodo === 'gps').map(x => x.properties.pontos_gps || trocosG(x.geometry))), {propria: p0.pontos_gps ? 1 : 0, viz: () => vizinhos(c, id)});
+  editarPontos(pts, ondeLL, (novo, larg) => {
     const v = (c.fc.features.find(x => id && x.properties && x.properties._id === id)) || f;
     if (novo) {
       const geo = geomTrocos(novo); if (!geo) { confirmar('Não ficam pontos que cheguem para uma linha. Apagar a linha toda?', 'Apagar a linha', () => { fimPts(); if (c.visivel && c.grupo) c.grupo.addTo(map); apagarFt(c, v); toast('Linha apagada.'); }); return false; }
       const fica = [].concat(...trocosDe(novo).filter(t => t.length > 1)), p = v.properties;
       v.geometry = geo; if (p.comprimento_m != null) p.comprimento_m = Math.round(comprTrocos(fica));
       if (pr) p.pontos_precisao = fica.map(x => x[2]); else delete p.pontos_precisao; if (tp) p.pontos_tempo = fica.map(x => x[3]); else delete p.pontos_tempo;
+      if (p0.metodo === 'gps') p.pontos_gps = gpsAntes; if (larg) { delete p.duvidas; delete p.duvidas_m; Object.assign(p, larg); if (!p.duvidas.length) delete p.duvidas; if (!p.duvidas_m) delete p.duvidas_m; }
       p.editado = agora(); if (EU) p.editado_por_nome = EU.nome; enfileirar(c, {up: [v]}); toast('Linha alterada.');
     }
     if (c.visivel && c.grupo) c.grupo.addTo(map); desenhar(c);
-  });
+  }, ajuste);
 }
 $('bCancRec').onclick = () => confirmar('Cancelar e deitar fora este percurso?', 'Deitar fora', fecharRec);
 /* tocar no mapa: pontos e vértices sem GPS */
@@ -2006,6 +2128,10 @@ async function guardarCaminhoGravado(geom, prec) {
     await juntarA(p.id, {type: 'Feature', properties: {_id: uid(), nome: 'Caminho principal gravado ' + String(r.inicio).slice(0, 16), metodo: 'gps', tolerancia_m: 12, criado: agora(), criado_por: EU && EU.id, criado_por_nome: EU && EU.nome}, geometry: geom});
   }
   toast(`Caminho gravado (${fmtM(props.comprimento_m)})${r.principal ? ', também como caminho preferencial' : ''}.`);
+  const c = carregadas[(infoGravados() || i).id], f = c && c.fc.features.find(x => x.properties && x.properties._id === props._id);
+  if (!f || !navigator.onLine || props.comprimento_m < 30) return;
+  const rever = async () => { const l = await duvidasMelhores(c, f); if (!l.length || rec || ePts || dlg.open) return; const x = l[0]; abrirDlg(`<h2>Um caminho antigo ficou mais claro</h2><p class="msg">Com esta passagem percebe-se melhor "${esc(x.f.properties.nome || 'Percurso')}": ${x.agora ? `as dúvidas descem de ${x.antes} para ${x.agora} m` : 'já não há dúvidas'}. Quer ver o ajuste?</p><div class="dlgb"><button value="cancel">Agora não</button><button value="ok" class="pri">Ver ajuste</button></div>`, () => setTimeout(() => { editarLinha(c, x.f, L.latLng(x.onde[1], x.onde[0])); if (ePts) $('bEpAj').click(); }, 60)); };
+  abrirDlg(`<h2>Caminho gravado</h2><p class="msg">Já está guardado. Quer ver a linha ajustada ao caminho que se vê na fotografia? Só fica se a aceitar.</p><div class="dlgb"><button value="cancel">Agora não</button><button value="ok" class="pri">Ver ajuste</button></div>`, () => { const a = trocosG(f.geometry)[0], m = a[a.length >> 1]; setTimeout(() => { depoisPts = rever; editarLinha(c, f, L.latLng(m[1], m[0])); if (ePts) $('bEpAj').click(); }, 60); }, () => setTimeout(rever, 300));
 }
 $('bAndar').onclick = () => { const a = camAtiva(); if (a && !rec) iniciarRec(a.meta.tipo); };
 
@@ -2272,15 +2398,41 @@ async function lerVarias(infos, aCada) { // até 5 ao mesmo tempo
   await Promise.all([0, 1, 2, 3, 4].map(um));
 }
 const preparar = () => setTimeout(() => lerVarias(fontesDest()), 1500); // ao abrir a app, deixa os locais prontos
+/* As gravações já ajustadas também servem para navegar. Só entra o que é caminho novo: onde vão por cima de um caminho que já existe não se repete, e cada pedaço novo fica preso ao caminho onde começa e onde acaba. */
+function pecasNovas(gravadas, base) {
+  const kx = Math.cos(37.8 * Math.PI / 180) * 111320, ky = 110540, CEL = 40, G = new Map(), o = [];
+  const poe = (a, b) => { const x0 = Math.min(a[0], b[0]) * kx, x1 = Math.max(a[0], b[0]) * kx, y0 = Math.min(a[1], b[1]) * ky, y1 = Math.max(a[1], b[1]) * ky, s = [a[0] * kx, a[1] * ky, b[0] * kx, b[1] * ky]; for (let i = Math.floor((x0 - 14) / CEL); i <= Math.floor((x1 + 14) / CEL); i++) for (let j = Math.floor((y0 - 14) / CEL); j <= Math.floor((y1 + 14) / CEL); j++) { const k = i + ',' + j; G.has(k) ? G.get(k).push(s) : G.set(k, [s]); } };
+  const perto = c => { const x = c[0] * kx, y = c[1] * ky; let b = null; (G.get(Math.floor(x / CEL) + ',' + Math.floor(y / CEL)) || []).forEach(s => { const dx = s[2] - s[0], dy = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (y - s[1]) * dy) / (dx * dx + dy * dy || 1))), px = s[0] + t * dx, py = s[1] + t * dy, d = Math.hypot(px - x, py - y); if (!b || d < b.d) b = {d, c: [px / kx, py / ky]}; }); return b && b.d <= 14 ? b : null; };
+  const junta = l => { for (let i = 1; i < l.length; i++) poe(l[i - 1], l[i]); };
+  base.forEach(junta);
+  gravadas.forEach(l => {
+    const P = []; l.forEach((c, i) => { if (i) { const a = l[i - 1], n = Math.floor(Math.hypot((c[0] - a[0]) * kx, (c[1] - a[1]) * ky) / 4); for (let k = 1; k < n; k++) P.push([a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n]); } P.push(c); });
+    const D = P.map(perto), fora = D.map(d => !d || d.d > 7), novas = [];
+    for (let i = 0; i < P.length; i++) if (fora[i]) {
+      let b = i; while (b < P.length && fora[b]) b++;
+      let m = 0; for (let k = i + 1; k < b; k++) m += Math.hypot((P[k][0] - P[k - 1][0]) * kx, (P[k][1] - P[k - 1][1]) * ky);
+      if (m >= 15) { // recua até tocar no caminho: o cruzamento fica onde a gravação lhe chega
+        const q = P.slice(i, b); let a = i - 1; while (a >= 0 && D[a] && D[a].d > 1.5 && D[a].d < (D[a + 1] ? D[a + 1].d : 99)) { q.unshift(P[a]); a--; } const u = perto(q[0]); if (u && u.d > .01) q.unshift(u.c);
+        let z = b; while (z < P.length && D[z] && D[z].d > 1.5 && D[z].d < (D[z - 1] ? D[z - 1].d : 99)) { q.push(P[z]); z++; } const v = perto(q[q.length - 1]); if (v && v.d > .01) q.push(v.c);
+        novas.push(q);
+      }
+      i = b;
+    }
+    novas.forEach(q => { o.push(q); junta(q); });
+  });
+  return o;
+}
 async function redeCaminhos() {
   const info = infoCaminhos(); if (!info) return null;
   const lig = infoLigacoes();
   const marca = i => { if (!i) return '-'; const c = carregadas[i.id]; return i.id + ':' + (c ? c.fc.features.length + ':' + (c.mod || '') : i.mod); };
   const pr = infoPrincipais();
-  const chaveR = marca(info) + '|' + marca(lig), chaveP = marca(pr);
+  const gr = VISITA ? null : infoGravados(), fg = gr ? await lerFc(gr).catch(() => null) : null, boas = ((fg && fg.features) || []).filter(f => f.geometry && (f.properties || {}).pontos_gps && tipoDe(f.geometry) === 'linha');
+  const chaveR = marca(info) + '|' + marca(lig) + '|' + boas.map(f => f.properties._id + (f.properties.editado || '') + f.properties.comprimento_m).join(), chaveP = marca(pr);
   if (redeCache && redeCache.k === chaveR) { if (redeCache.kp !== chaveP) { marcarPrincipais(redeCache.R, pr ? await lerFc(pr).catch(() => null) : null); redeCache.kp = chaveP; } return redeCache.R; }
   const fc = await lerFc(info), fl = lig ? await lerFc(lig) : null;
-  const R = criarRede(fc, fl); marcarPrincipais(R, pr ? await lerFc(pr).catch(() => null) : null); redeCache = {k: chaveR, kp: chaveP, R}; return R;
+  const novas = boas.length ? pecasNovas([].concat(...boas.map(f => trocosG(f.geometry))), [].concat(...fc.features.filter(f => f && f.geometry && tipoDe(f.geometry) === 'linha').map(f => trocosG(f.geometry)))) : [];
+  const R = criarRede(novas.length ? {features: fc.features.concat(novas.map(q => ({type: 'Feature', properties: {}, geometry: {type: 'LineString', coordinates: q}})))} : fc, fl); marcarPrincipais(R, pr ? await lerFc(pr).catch(() => null) : null); redeCache = {k: chaveR, kp: chaveP, R}; return R;
 }
 const fmtDist = m => m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1).replace('.', ',') + ' km' : (Math.round(m / 10) * 10 || Math.round(m)) + ' m';
 const fmtMin = h => { const m = Math.max(1, Math.round(h * 60)); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; };
